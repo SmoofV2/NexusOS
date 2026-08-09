@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { register } from "node:module";
 import test from "node:test";
+
+// middleware.ts runs on every request and reads AUTH_MODE via
+// nexus:runtime-env, which resolves to lib/runtime-env.cloudflare.ts (and
+// transitively `cloudflare:workers`) in this build — see
+// tests/support/cloudflare-workers-loader.mjs for why this is needed here.
+register("./support/cloudflare-workers-loader.mjs", import.meta.url);
 
 async function render(path = "/") {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);

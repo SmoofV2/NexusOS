@@ -27,11 +27,14 @@ ENV PORT=3000
 ENV HOST=0.0.0.0
 RUN addgroup -S nexus && adduser -S nexus -G nexus
 COPY --from=build --chown=nexus:nexus /app/dist/standalone/ ./
-# Raw source (not bundled by vinext) needed for the `migrate` service — see
-# docker-compose.yml. Lands next to the standalone server's own
+# Raw source (not bundled by vinext, since neither is part of the app's
+# route/page graph) needed for the `migrate` service and for running
+# scripts/create-user.mjs inside the app container — see docker-compose.yml
+# and SELF_HOSTING.md. Both land next to the standalone server's own
 # node_modules (which already bundles `pg`, see db/driver/postgres.ts), so
 # Node's normal module resolution finds it by walking up directories.
 COPY --from=build --chown=nexus:nexus /app/db/migrations ./db/migrations
+COPY --from=build --chown=nexus:nexus /app/scripts ./scripts
 USER nexus
 EXPOSE 3000
 CMD ["node", "server.js"]
