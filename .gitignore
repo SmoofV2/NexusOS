@@ -38,3 +38,10 @@ yarn-error.log*
 /.wrangler/
 /outputs/
 /work/
+
+# self-host build config swap safety nets (see scripts/build-selfhost.sh)
+*.cloudflare-backup
+*.tsbuildinfo
+
+# self-hosted Postgres backups (see docker-compose.yml `backup` service)
+/backups/

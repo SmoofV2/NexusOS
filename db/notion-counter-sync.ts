@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getRuntimeEnv } from "nexus:runtime-env";
 import { synchronizePfandBalance } from "./counter-store";
 
 const PFAND_DATA_SOURCE_ID = "17ca9f3c-c722-4895-afdb-1147409d691a";
@@ -25,8 +25,7 @@ type PfandLogEvent = {
 };
 
 function notionToken() {
-  const runtimeEnv = env as unknown as { NEXUS_NOTION_TOKEN?: string };
-  const token = runtimeEnv.NEXUS_NOTION_TOKEN?.trim();
+  const token = getRuntimeEnv("NEXUS_NOTION_TOKEN")?.trim();
   if (!token) throw new Error("Die Notion-Verbindung ist noch nicht eingerichtet.");
   return token;
 }

@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 import { ensureAutomationStorage } from "./automation-store";
 import { ensureCalendarStorage } from "./calendar-store";
 
@@ -88,8 +88,7 @@ const requiredImportSections = [
 ] as const;
 
 function database() {
-  if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
-  return env.DB;
+  return getSqlDatabase();
 }
 
 let backupStorageReady: Promise<void> | null = null;
@@ -480,7 +479,6 @@ export async function restoreBackup(backupId: string) {
       ...inserts,
       database().prepare("UPDATE backup_restores SET status = 'Erfolgreich', message = 'Der gewählte Stand wurde sicher wiederhergestellt.', completed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(restoreId),
     ]);
-    await database().prepare("PRAGMA optimize").run();
   } catch (error) {
     await database().prepare("UPDATE backup_restores SET status = 'Fehlgeschlagen', message = ?, completed_at = CURRENT_TIMESTAMP WHERE id = ?")
       .bind(error instanceof Error ? error.message.slice(0, 500) : "Unbekannter Wiederherstellungsfehler", restoreId).run();

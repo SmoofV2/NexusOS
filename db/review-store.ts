@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 
 export type ReviewSession = {
   id: string;
@@ -31,8 +31,7 @@ type ReviewRow = {
 };
 
 function database() {
-  if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
-  return env.DB;
+  return getSqlDatabase();
 }
 
 let reviewStorageReady: Promise<void> | null = null;
@@ -57,7 +56,6 @@ export function ensureReviewStorage() {
       )`),
       db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_review_sessions_kind_period ON review_sessions (kind, period_key)"),
       db.prepare("CREATE INDEX IF NOT EXISTS idx_review_sessions_updated ON review_sessions (updated_at)"),
-      db.prepare("PRAGMA optimize"),
     ]).then(() => undefined).catch((error) => {
       reviewStorageReady = null;
       throw error;
@@ -96,8 +94,9 @@ function reviewFromRow(row: ReviewRow): ReviewSession {
 }
 
 export async function getOrCreateWeeklyReview(periodKey: string) {
-  await database().prepare(`INSERT OR IGNORE INTO review_sessions (id, kind, period_key)
-    VALUES (?, 'Weekly', ?)`).bind(crypto.randomUUID(), periodKey).run();
+  await database().prepare(`INSERT INTO review_sessions (id, kind, period_key)
+    VALUES (?, 'Weekly', ?)
+    ON CONFLICT (kind, period_key) DO NOTHING`).bind(crypto.randomUUID(), periodKey).run();
   const row = await database().prepare(`SELECT * FROM review_sessions
     WHERE kind = 'Weekly' AND period_key = ?`).bind(periodKey).first<ReviewRow>();
   if (!row) throw new Error("Der Weekly Review konnte nicht vorbereitet werden.");

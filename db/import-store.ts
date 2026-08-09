@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 import {
   createImportedBackup,
   previewImportedBackup,
@@ -36,8 +36,7 @@ type ImportRow = {
 };
 
 function database() {
-  if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
-  return env.DB;
+  return getSqlDatabase();
 }
 
 let importStorageReady: Promise<void> | null = null;

@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 
 export type AutomationRule = {
   id: string;
@@ -55,8 +55,7 @@ type EventRow = {
 };
 
 function database() {
-  if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
-  return env.DB;
+  return getSqlDatabase();
 }
 
 let storageReady: Promise<void> | null = null;
@@ -93,26 +92,31 @@ async function initializeAutomationStorage() {
     )`),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_automation_events_time ON automation_events (occurred_at)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_automation_events_rule_time ON automation_events (rule_id, occurred_at)"),
-    db.prepare(`INSERT OR IGNORE INTO automation_rules
+    db.prepare(`INSERT INTO automation_rules
       (id, name, trigger_key, trigger_label, action_key, action_label, source, mode, description, enabled)
-      VALUES ('automation-pfand-sync', 'Pfand dazu → NEXUS', 'shortcut-pfand', 'Siri / Kurzbefehl „Pfand dazu“', 'counter-event', 'Pfand-Ereignis speichern', 'Apple Kurzbefehle', 'Verbunden', 'Data Jar bleibt die führende Quelle; NEXUS übernimmt den aktualisierten Stand und protokolliert das Ereignis.', 1)`),
-    db.prepare(`INSERT OR IGNORE INTO automation_rules
+      VALUES ('automation-pfand-sync', 'Pfand dazu → NEXUS', 'shortcut-pfand', 'Siri / Kurzbefehl „Pfand dazu“', 'counter-event', 'Pfand-Ereignis speichern', 'Apple Kurzbefehle', 'Verbunden', 'Data Jar bleibt die führende Quelle; NEXUS übernimmt den aktualisierten Stand und protokolliert das Ereignis.', 1)
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO automation_rules
       (id, name, trigger_key, trigger_label, action_key, action_label, source, mode, description, enabled)
-      VALUES ('automation-review-reminder', 'Weekly Review erinnern', 'weekly-review', 'Freitag · bevorzugte Uhrzeit', 'notification', 'Review-Hinweis erzeugen', 'NEXUS Review', 'Vorbereitet', 'Erinnert an den Weekly Review, sobald eine sichere Hintergrundausführung eingerichtet ist.', 0)`),
-    db.prepare(`INSERT OR IGNORE INTO automation_rules
+      VALUES ('automation-review-reminder', 'Weekly Review erinnern', 'weekly-review', 'Freitag · bevorzugte Uhrzeit', 'notification', 'Review-Hinweis erzeugen', 'NEXUS Review', 'Vorbereitet', 'Erinnert an den Weekly Review, sobald eine sichere Hintergrundausführung eingerichtet ist.', 0)
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO automation_rules
       (id, name, trigger_key, trigger_label, action_key, action_label, source, mode, description, enabled)
-      VALUES ('automation-morning-focus', 'Tagesfokus vorbereiten', 'daily-focus', 'Morgens · beim ersten Öffnen', 'today-focus', 'Offene Fokus-Aufgaben bündeln', 'NEXUS Aufgaben', 'Vorbereitet', 'Bereitet die offenen Aufgaben für Heute & Woche vor, ohne Termine zu erfinden.', 0)`),
-    db.prepare(`INSERT OR IGNORE INTO automation_rules
+      VALUES ('automation-morning-focus', 'Tagesfokus vorbereiten', 'daily-focus', 'Morgens · beim ersten Öffnen', 'today-focus', 'Offene Fokus-Aufgaben bündeln', 'NEXUS Aufgaben', 'Vorbereitet', 'Bereitet die offenen Aufgaben für Heute & Woche vor, ohne Termine zu erfinden.', 0)
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO automation_rules
       (id, name, trigger_key, trigger_label, action_key, action_label, source, mode, description, enabled)
-      VALUES ('automation-backup-reminder', 'Backup-Erinnerung', 'weekly-backup', 'Wöchentlich', 'backup-reminder', 'Backup-Hinweis erzeugen', 'NEXUS Backups', 'Vorbereitet', 'Fordert ein neues Backup an, wenn der letzte gespeicherte Stand zu alt ist.', 0)`),
-    db.prepare(`INSERT OR IGNORE INTO automation_events
+      VALUES ('automation-backup-reminder', 'Backup-Erinnerung', 'weekly-backup', 'Wöchentlich', 'backup-reminder', 'Backup-Hinweis erzeugen', 'NEXUS Backups', 'Vorbereitet', 'Fordert ein neues Backup an, wenn der letzte gespeicherte Stand zu alt ist.', 0)
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO automation_events
       (id, rule_id, status, title, detail, source)
-      VALUES ('automation-event-center-ready', NULL, 'Hinweis', 'Automations-Zentrale eingerichtet', 'Regeln und Testläufe werden jetzt dauerhaft in NEXUS gespeichert.', 'NEXUS')`),
-    db.prepare(`INSERT OR IGNORE INTO automation_events
+      VALUES ('automation-event-center-ready', NULL, 'Hinweis', 'Automations-Zentrale eingerichtet', 'Regeln und Testläufe werden jetzt dauerhaft in NEXUS gespeichert.', 'NEXUS')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO automation_events
       (id, rule_id, status, title, detail, source)
-      VALUES ('automation-event-pfand-connected', 'automation-pfand-sync', 'Erfolgreich', 'Pfand-Verbindung übernommen', 'Der vorhandene Sprachbefehl „Pfand dazu“ bleibt die aktive Eingabe.', 'Apple Kurzbefehle')`),
+      VALUES ('automation-event-pfand-connected', 'automation-pfand-sync', 'Erfolgreich', 'Pfand-Verbindung übernommen', 'Der vorhandene Sprachbefehl „Pfand dazu“ bleibt die aktive Eingabe.', 'Apple Kurzbefehle')
+      ON CONFLICT (id) DO NOTHING`),
   ]);
-  await db.prepare("PRAGMA optimize").run();
 }
 
 export function ensureAutomationStorage() {

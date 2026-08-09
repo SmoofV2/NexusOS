@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 
 export type CalendarEvent = {
   id: string;
@@ -53,8 +53,7 @@ type CalendarRow = {
 };
 
 function database() {
-  if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
-  return env.DB;
+  return getSqlDatabase();
 }
 
 let storageReady: Promise<void> | null = null;
@@ -82,7 +81,6 @@ async function initializeCalendarStorage() {
     )`),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_calendar_events_start ON calendar_events (start_date, start_time)"),
   ]);
-  await db.prepare("PRAGMA optimize").run();
 }
 
 export function ensureCalendarStorage() {

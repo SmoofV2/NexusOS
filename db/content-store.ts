@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 import { ensureInitialBackup } from "./backup-store";
 
 export type NexusProject = {
@@ -94,8 +94,7 @@ type ProjectNoteRow = {
 };
 
 function database() {
-  if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
-  return env.DB;
+  return getSqlDatabase();
 }
 
 let storageReady: Promise<void> | null = null;
@@ -151,51 +150,66 @@ async function initializeContentStorage() {
       FOREIGN KEY (project_id) REFERENCES projects(id)
     )`),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_project_notes_project_updated ON project_notes (project_id, updated_at)"),
-    db.prepare(`INSERT OR IGNORE INTO projects
+    db.prepare(`INSERT INTO projects
       (id, name, area, status, progress, next_step, due_label, tone)
-      VALUES ('project-nexus-v3', 'NEXUS OS V3', 'System', 'Aktiv', 46, 'Datenphase fertigstellen', 'Heute', 'violet')`),
-    db.prepare(`INSERT OR IGNORE INTO projects
+      VALUES ('project-nexus-v3', 'NEXUS OS V3', 'System', 'Aktiv', 46, 'Datenphase fertigstellen', 'Heute', 'violet')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO projects
       (id, name, area, status, progress, next_step, due_label, tone)
-      VALUES ('project-smartwatch', 'Smartwatch Setup', 'Devices', 'Aktiv', 64, 'Benachrichtigungen festlegen', 'Diese Woche', 'green')`),
-    db.prepare(`INSERT OR IGNORE INTO projects
+      VALUES ('project-smartwatch', 'Smartwatch Setup', 'Devices', 'Aktiv', 64, 'Benachrichtigungen festlegen', 'Diese Woche', 'green')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO projects
       (id, name, area, status, progress, next_step, due_label, tone)
-      VALUES ('project-home-server', 'Home Server', 'Infrastructure', 'Planung', 18, 'Hardware-Entscheidung treffen', 'Später', 'blue')`),
-    db.prepare(`INSERT OR IGNORE INTO projects
+      VALUES ('project-home-server', 'Home Server', 'Infrastructure', 'Planung', 18, 'Hardware-Entscheidung treffen', 'Später', 'blue')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO projects
       (id, name, area, status, progress, next_step, due_label, tone)
-      VALUES ('project-3d-printing', '3D Printing', 'Maker', 'Pausiert', 28, 'Erstes Modell auswählen', 'Ohne Termin', 'orange')`),
-    db.prepare(`INSERT OR IGNORE INTO tasks
+      VALUES ('project-3d-printing', '3D Printing', 'Maker', 'Pausiert', 28, 'Erstes Modell auswählen', 'Ohne Termin', 'orange')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO tasks
       (id, title, project_id, priority, group_label, due_label)
-      VALUES ('task-nexus-pages', 'Mehrseiten-System abschließen', 'project-nexus-v3', 'Hoch', 'Heute', 'Heute')`),
-    db.prepare(`INSERT OR IGNORE INTO tasks
+      VALUES ('task-nexus-pages', 'Mehrseiten-System abschließen', 'project-nexus-v3', 'Hoch', 'Heute', 'Heute')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO tasks
       (id, title, project_id, priority, group_label, due_label)
-      VALUES ('task-shortcut-api', 'Pfand-Kurzbefehl auf neue API umstellen', 'project-nexus-v3', 'Hoch', 'Heute', 'Danach')`),
-    db.prepare(`INSERT OR IGNORE INTO tasks
+      VALUES ('task-shortcut-api', 'Pfand-Kurzbefehl auf neue API umstellen', 'project-nexus-v3', 'Hoch', 'Heute', 'Danach')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO tasks
       (id, title, project_id, priority, group_label, due_label)
-      VALUES ('task-v2-migration', 'V2-Datenfelder für Migration prüfen', NULL, 'Mittel', 'Diese Woche', 'Diese Woche')`),
-    db.prepare(`INSERT OR IGNORE INTO tasks
+      VALUES ('task-v2-migration', 'V2-Datenfelder für Migration prüfen', NULL, 'Mittel', 'Diese Woche', 'Diese Woche')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO tasks
       (id, title, project_id, priority, group_label, due_label)
-      VALUES ('task-home-server', 'Home-Server Hardware vergleichen', 'project-home-server', 'Mittel', 'Diese Woche', 'Diese Woche')`),
-    db.prepare(`INSERT OR IGNORE INTO tasks
+      VALUES ('task-home-server', 'Home-Server Hardware vergleichen', 'project-home-server', 'Mittel', 'Diese Woche', 'Diese Woche')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO tasks
       (id, title, project_id, priority, group_label, due_label)
-      VALUES ('task-watch-focus', 'Smartwatch Fokus-Modi testen', 'project-smartwatch', 'Niedrig', 'Wartet', 'Wartet')`),
-    db.prepare(`INSERT OR IGNORE INTO knowledge_items
+      VALUES ('task-watch-focus', 'Smartwatch Fokus-Modi testen', 'project-smartwatch', 'Niedrig', 'Wartet', 'Wartet')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO knowledge_items
       (id, type, title, area, content, pinned)
-      VALUES ('knowledge-platform', 'Entscheidung', 'NEXUS wird plattformunabhängig', 'System', 'NEXUS soll auf Apple, Windows, Android und Linux nutzbar sein.', 1)`),
-    db.prepare(`INSERT OR IGNORE INTO knowledge_items
+      VALUES ('knowledge-platform', 'Entscheidung', 'NEXUS wird plattformunabhängig', 'System', 'NEXUS soll auf Apple, Windows, Android und Linux nutzbar sein.', 1)
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO knowledge_items
       (id, type, title, area, content)
-      VALUES ('knowledge-v2-v3', 'Konzept', 'Notion V2 → V3 Datenmodell', 'NEXUS OS', 'Die bestehende Notion-Struktur dient als Vorlage für das eigene System.')`),
-    db.prepare(`INSERT OR IGNORE INTO knowledge_items
+      VALUES ('knowledge-v2-v3', 'Konzept', 'Notion V2 → V3 Datenmodell', 'NEXUS OS', 'Die bestehende Notion-Struktur dient als Vorlage für das eigene System.')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO knowledge_items
       (id, type, title, area, content)
-      VALUES ('knowledge-siri', 'Referenz', 'Siri- und Shortcut-Architektur', 'Automation', 'Pfand dazu bleibt der Sprachbefehl für den Counter.')`),
-    db.prepare(`INSERT OR IGNORE INTO knowledge_items
+      VALUES ('knowledge-siri', 'Referenz', 'Siri- und Shortcut-Architektur', 'Automation', 'Pfand dazu bleibt der Sprachbefehl für den Counter.')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO knowledge_items
       (id, type, title, area, content)
-      VALUES ('knowledge-capture', 'Idee', 'Capture Center als universeller Eingang', 'Workflow', 'Aufgaben, Wissen und Projekte werden zentral erfasst.')`),
-    db.prepare(`INSERT OR IGNORE INTO knowledge_items
+      VALUES ('knowledge-capture', 'Idee', 'Capture Center als universeller Eingang', 'Workflow', 'Aufgaben, Wissen und Projekte werden zentral erfasst.')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO knowledge_items
       (id, type, title, area, content)
-      VALUES ('knowledge-server', 'Notiz', 'Home-Server Anforderungen', 'Infrastructure', 'Die spätere Plattform soll selbst gehostet werden können.')`),
-    db.prepare(`INSERT OR IGNORE INTO project_notes
+      VALUES ('knowledge-server', 'Notiz', 'Home-Server Anforderungen', 'Infrastructure', 'Die spätere Plattform soll selbst gehostet werden können.')
+      ON CONFLICT (id) DO NOTHING`),
+    db.prepare(`INSERT INTO project_notes
       (id, project_id, title, content)
-      VALUES ('note-nexus-data-core', 'project-nexus-v3', 'Datenkern', 'Projekte, Aufgaben und Wissen werden dauerhaft in NEXUS gespeichert.')`),
+      VALUES ('note-nexus-data-core', 'project-nexus-v3', 'Datenkern', 'Projekte, Aufgaben und Wissen werden dauerhaft in NEXUS gespeichert.')
+      ON CONFLICT (id) DO NOTHING`),
   ]);
   await ensureInitialBackup();
 }

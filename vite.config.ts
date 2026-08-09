@@ -1,3 +1,4 @@
+import path from "node:path";
 import vinext from "vinext";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
@@ -50,6 +51,16 @@ export default defineConfig(async () => {
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
+    // Points every store module's portable-driver import at the Cloudflare
+    // D1 implementation. The self-hosted build (vite.config.selfhost.ts)
+    // aliases the same two specifiers to the Postgres/Node implementations
+    // instead — this is the only line this file needs for that to work.
+    resolve: {
+      alias: {
+        "nexus:db-driver": path.resolve(__dirname, "./db/driver/index.cloudflare.ts"),
+        "nexus:runtime-env": path.resolve(__dirname, "./lib/runtime-env.cloudflare.ts"),
+      },
+    },
     plugins: [
       vinext(),
       sites(),

@@ -1,3 +1,11 @@
+/**
+ * @deprecated Unused by the running app — db/*-store.ts each self-migrate
+ * their own tables via hand-written SQL through `nexus:db-driver`, which is
+ * the real source of truth for table shape. This file (and db/index.ts,
+ * drizzle.config.ts, drizzle/*.sql) predate that and have drifted from it;
+ * kept for reference only. See SELF_HOSTING.md for the actual Postgres
+ * schema (db/migrations/postgres/0001_init.sql).
+ */
 import { sql } from "drizzle-orm";
 import {
   index,

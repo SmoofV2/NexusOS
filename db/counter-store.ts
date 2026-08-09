@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { getSqlDatabase } from "nexus:db-driver";
 
 export type CounterEvent = {
   id: string;
@@ -71,10 +71,7 @@ type SyncStateRow = {
 };
 
 function getCounterDatabase() {
-  if (!env.DB) {
-    throw new Error("Der dauerhafte Counter-Speicher ist nicht verbunden.");
-  }
-  return env.DB;
+  return getSqlDatabase();
 }
 
 export async function ensureCounterStorage() {
@@ -124,19 +121,15 @@ export async function ensureCounterStorage() {
     db.prepare(
       "CREATE INDEX IF NOT EXISTS idx_counter_events_counter_time ON counter_events (counter_id, occurred_at)",
     ),
-    db.prepare(`CREATE TRIGGER IF NOT EXISTS trg_counter_events_apply
-      AFTER INSERT ON counter_events
-      BEGIN
-        UPDATE counters
-        SET current_count = MAX(0, current_count + NEW.delta),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = NEW.counter_id;
-      END`),
+    // No DB trigger here (SQLite triggers have no portable Postgres
+    // equivalent). addPfandEvent() below instead increments this row's
+    // current_count in the same transaction as the guarded event insert.
     db
-      .prepare(`INSERT OR IGNORE INTO counters (
+      .prepare(`INSERT INTO counters (
         id, name, unit_label, currency, unit_value_cents, current_count,
         siri_phrase, legacy_data_source_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO NOTHING`)
       .bind(
         "pfand",
         "Pfand",
@@ -361,25 +354,48 @@ export async function addPfandEvent(input: {
     };
   }
 
-  const inserted = await db
-    .prepare(`INSERT OR IGNORE INTO counter_events (
-      id, idempotency_key, counter_id, action, delta, value_cents, source, note
-    )
-    SELECT ?, ?, counter.id, ?, ?, ? * counter.unit_value_cents, ?, ?
-    FROM counters AS counter
-    WHERE counter.id = 'pfand' AND counter.current_count + ? >= 0
-    RETURNING id`)
-    .bind(
-      input.id,
-      input.idempotencyKey,
-      input.action,
-      input.delta,
-      input.delta,
-      input.source,
-      input.note ?? null,
-      input.delta,
-    )
-    .first<{ id: string }>();
+  // Two statements in one transaction, no DB trigger involved (portable to
+  // both D1/SQLite and Postgres):
+  //  1) insert the event, but only if it wouldn't take the balance negative
+  //     — the WHERE guard reads counters.current_count as it stood before
+  //     this transaction (neither statement here modifies that column, so
+  //     both read the same pre-transaction value). ON CONFLICT DO NOTHING
+  //     guards the idempotency-key race between the pre-check above and
+  //     this insert.
+  //  2) apply exactly the delta of the row (1) actually inserted, via a
+  //     subquery keyed on this event's own id — 0/no-op if (1) inserted
+  //     nothing (guard failed, or swallowed by the conflict race), and
+  //     exactly `input.delta` if it did. This is an *increment*, not a
+  //     recompute from all events, so it correctly preserves the seed row's
+  //     starting balance (which predates any counter_events row).
+  const [insertResult] = await db.batch<{ results: { id: string }[] }>([
+    db
+      .prepare(`INSERT INTO counter_events (
+        id, idempotency_key, counter_id, action, delta, value_cents, source, note
+      )
+      SELECT ?, ?, counter.id, ?, ?, ? * counter.unit_value_cents, ?, ?
+      FROM counters AS counter
+      WHERE counter.id = 'pfand' AND counter.current_count + ? >= 0
+      ON CONFLICT (idempotency_key) DO NOTHING
+      RETURNING id`)
+      .bind(
+        input.id,
+        input.idempotencyKey,
+        input.action,
+        input.delta,
+        input.delta,
+        input.source,
+        input.note ?? null,
+        input.delta,
+      ),
+    db.prepare(`UPDATE counters
+      SET current_count = current_count + (SELECT COALESCE(SUM(delta), 0) FROM counter_events WHERE id = ?),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = 'pfand'`)
+      .bind(input.id),
+  ]);
+
+  const inserted = insertResult.results[0] ?? null;
 
   if (!inserted) {
     const duplicate = await db
