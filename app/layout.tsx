@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://nexus-os-marco.sites.openai.com"),
+  metadataBase: new URL("https://nexus-os-marco.marco-business26.chatgpt.site"),
   title: "NEXUS OS — Dein persönliches System",
   description:
     "Projekte, Aufgaben, Wissen und Counter in einem ruhigen persönlichen Dashboard.",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "https://nexus-os-marco.sites.openai.com/og.png",
+        url: "https://nexus-os-marco.marco-business26.chatgpt.site/og.png",
         width: 1200,
         height: 630,
         alt: "NEXUS OS Dashboard mit Pfand-Counter",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "NEXUS OS",
     description: "Dein System. Dein Fokus.",
-    images: ["https://nexus-os-marco.sites.openai.com/og.png"],
+    images: ["https://nexus-os-marco.marco-business26.chatgpt.site/og.png"],
   },
 };
 
