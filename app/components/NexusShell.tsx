@@ -7,10 +7,12 @@ import {
   Bell,
   BookOpen,
   Boxes,
+  CalendarCheck2,
   Command,
   FolderKanban,
   Gauge,
   Home,
+  History,
   ListTodo,
   Menu,
   Plus,
@@ -29,6 +31,7 @@ import { GlobalCommandCenter } from "./GlobalCommandCenter";
 
 export type SectionId =
   | "overview"
+  | "today"
   | "projects"
   | "tasks"
   | "counter"
@@ -36,6 +39,7 @@ export type SectionId =
   | "finance"
   | "review"
   | "systems"
+  | "changelog"
   | "backups"
   | "settings";
 
@@ -49,6 +53,7 @@ const themeLabels: Record<Theme, string> = {
 
 const navigation = [
   { id: "overview", label: "Übersicht", href: "/", icon: Home },
+  { id: "today", label: "Heute & Woche", href: "/today", icon: CalendarCheck2 },
   { id: "projects", label: "Projekte", href: "/projects", icon: FolderKanban },
   { id: "tasks", label: "Aufgaben", href: "/tasks", icon: ListTodo },
   { id: "counter", label: "Counter", href: "/counter", icon: Gauge },
@@ -56,6 +61,7 @@ const navigation = [
   { id: "finance", label: "Finanzen", href: "/finance", icon: WalletCards },
   { id: "review", label: "Review", href: "/review", icon: TimerReset },
   { id: "systems", label: "Systeme", href: "/systems", icon: Boxes },
+  { id: "changelog", label: "Changelog", href: "/changelog", icon: History, nested: true },
   { id: "backups", label: "Backups", href: "/backups", icon: Archive },
 ] as const;
 
@@ -102,7 +108,7 @@ export function NexusShell({
           {navigation.map((item) => (
             <a
               key={item.id}
-              className={active === item.id ? "nav-item active" : "nav-item"}
+              className={`${active === item.id ? "nav-item active" : "nav-item"}${"nested" in item && item.nested ? " nav-subitem" : ""}`}
               href={item.href}
               onClick={() => setMobileMenu(false)}
             >

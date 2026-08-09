@@ -44,6 +44,7 @@ test("server-renders the NEXUS dashboard shell", async () => {
 
 test("server-renders every NEXUS workspace page", async () => {
   const pages = [
+    ["/today", "Heute & Woche | NEXUS OS", "TODAY HUB"],
     ["/projects", "Projekte | NEXUS OS", "WORK HUB"],
     ["/tasks", "Aufgaben | NEXUS OS", "TASK HUB"],
     ["/counter", "Counter | NEXUS OS", "COUNTER CENTER"],
@@ -51,6 +52,7 @@ test("server-renders every NEXUS workspace page", async () => {
     ["/finance", "Finanzen | NEXUS OS", "FINANCE HUB"],
     ["/review", "Review | NEXUS OS", "REVIEW HUB"],
     ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
+    ["/changelog", "Changelog | NEXUS OS", "ACTIVITY LOG"],
     ["/backups", "Backups | NEXUS OS", "BACKUP CENTER"],
     ["/settings", "Einstellungen | NEXUS OS", "NEXUS CONTROL"],
   ];
@@ -69,6 +71,7 @@ test("workspace navigation uses reliable document links", async () => {
   const html = await response.text();
   for (const href of [
     "/",
+    "/today",
     "/projects",
     "/tasks",
     "/counter",
@@ -76,6 +79,7 @@ test("workspace navigation uses reliable document links", async () => {
     "/finance",
     "/review",
     "/systems",
+    "/changelog",
     "/backups",
     "/settings",
   ]) {
@@ -118,11 +122,20 @@ test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
 });
 
 test("global command center is available across the dashboard and workspaces", async () => {
-  for (const path of ["/", "/projects", "/review", "/settings"]) {
+  for (const path of ["/", "/today", "/projects", "/review", "/changelog", "/settings"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
     const html = await response.text();
     assert.match(html, /NEXUS Suche und Command Center öffnen/i, path);
     assert.match(html, /In NEXUS suchen|NEXUS durchsuchen/i, path);
   }
+});
+
+test("changelog documents the latest NEXUS work", async () => {
+  const response = await render("/changelog");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Globale Suche &amp; Command Center/i);
+  assert.match(html, /Heute &amp; Woche plus Changelog/i);
+  assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
 });

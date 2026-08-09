@@ -3,9 +3,11 @@
 import {
   Archive,
   BookOpen,
+  CalendarCheck2,
   FolderKanban,
   Gauge,
   Home,
+  History,
   ListTodo,
   LoaderCircle,
   Mic2,
@@ -59,6 +61,7 @@ type KnowledgeResult = {
 
 const sectionEntries: SearchEntry[] = [
   { id: "section-home", kind: "Bereich", title: "Übersicht", subtitle: "Dashboard und Tagesfokus", keywords: "home dashboard start heute", href: "/" },
+  { id: "section-today", kind: "Bereich", title: "Heute & Woche", subtitle: "Tagesfokus und Wochenüberblick", keywords: "heute woche kalender fokus planung", href: "/today" },
   { id: "section-projects", kind: "Bereich", title: "Projekte", subtitle: "Vorhaben, Fortschritt und nächste Schritte", keywords: "projekt work hub roadmap", href: "/projects" },
   { id: "section-tasks", kind: "Bereich", title: "Aufgaben", subtitle: "Fokus, Inbox und offene Schritte", keywords: "tasks todo heute inbox", href: "/tasks" },
   { id: "section-counter", kind: "Bereich", title: "Pfand-Counter", subtitle: "Flaschen, Wert und Data-Jar-Verlauf", keywords: "counter pfand flaschen data jar", href: "/counter" },
@@ -66,6 +69,7 @@ const sectionEntries: SearchEntry[] = [
   { id: "section-finance", kind: "Bereich", title: "Finanzen", subtitle: "Werte und finanzielle Übersicht", keywords: "finance geld wert budget", href: "/finance" },
   { id: "section-review", kind: "Bereich", title: "Weekly Review", subtitle: "Sammeln, entscheiden und planen", keywords: "review woche rhythmus", href: "/review" },
   { id: "section-systems", kind: "Bereich", title: "Systeme", subtitle: "Integrationen und Systemstatus", keywords: "system integration status", href: "/systems" },
+  { id: "section-changelog", kind: "Bereich", title: "Changelog", subtitle: "Tätigkeiten und NEXUS-Änderungen", keywords: "changelog aktivitäten tätigkeiten version verlauf", href: "/changelog" },
   { id: "section-backups", kind: "Bereich", title: "Backups", subtitle: "Gespeicherte Stände und Export", keywords: "backup sicherung wiederherstellung export", href: "/backups" },
   { id: "section-settings", kind: "Bereich", title: "Einstellungen", subtitle: "NEXUS anpassen und verwalten", keywords: "settings einstellungen farben", href: "/settings" },
 ];
@@ -91,6 +95,8 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   if (entry.id === "action-review" || entry.id === "section-review") return <TimerReset size={18} />;
   if (entry.id === "action-backup" || entry.id === "section-backups") return <Archive size={18} />;
   if (entry.id === "section-home") return <Home size={18} />;
+  if (entry.id === "section-today") return <CalendarCheck2 size={18} />;
+  if (entry.id === "section-changelog") return <History size={18} />;
   if (entry.id === "section-counter") return <Gauge size={18} />;
   if (entry.id === "section-settings") return <Settings size={18} />;
   if (entry.kind === "Projekt") return <FolderKanban size={18} />;

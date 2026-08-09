@@ -9,6 +9,7 @@ import {
   Bot,
   Boxes,
   CalendarDays,
+  CalendarCheck2,
   Check,
   ChevronRight,
   CircleDollarSign,
@@ -17,6 +18,7 @@ import {
   FolderKanban,
   Gauge,
   Home,
+  History,
   Layers3,
   ListTodo,
   Menu,
@@ -90,6 +92,7 @@ type ReviewSummary = {
 
 const navigation = [
   { label: "Übersicht", icon: Home, href: "/" },
+  { label: "Heute & Woche", icon: CalendarCheck2, href: "/today" },
   { label: "Projekte", icon: FolderKanban, href: "/projects" },
   { label: "Aufgaben", icon: ListTodo, href: "/tasks" },
   { label: "Counter", icon: Gauge, href: "/counter" },
@@ -97,6 +100,7 @@ const navigation = [
   { label: "Finanzen", icon: WalletCards, href: "/finance" },
   { label: "Review", icon: TimerReset, href: "/review" },
   { label: "Systeme", icon: Boxes, href: "/systems" },
+  { label: "Changelog", icon: History, href: "/changelog", nested: true },
   { label: "Backups", icon: Archive, href: "/backups" },
 ];
 
@@ -336,7 +340,7 @@ export default function HomePage() {
           {navigation.map((item) => (
             <button
               key={item.label}
-              className={active === item.label ? "nav-item active" : "nav-item"}
+              className={`${active === item.label ? "nav-item active" : "nav-item"}${"nested" in item && item.nested ? " nav-subitem" : ""}`}
               onClick={() => navigate(item.label, item.href)}
             >
               <item.icon size={18} />

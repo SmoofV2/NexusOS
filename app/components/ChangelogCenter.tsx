@@ -1,0 +1,162 @@
+"use client";
+
+/* eslint-disable @next/next/no-html-link-for-pages -- NEXUS keeps full-document navigation consistent across all workspaces. */
+
+import {
+  CalendarCheck2,
+  CheckCircle2,
+  ChevronRight,
+  Command,
+  Database,
+  History,
+  LayoutDashboard,
+  Mic2,
+  Search,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  TimerReset,
+} from "lucide-react";
+import { useMemo, useState } from "react";
+import { NexusShell } from "./NexusShell";
+
+type ChangeType = "Funktion" | "Verbesserung" | "Integration" | "Sicherheit";
+
+const changes: Array<{
+  id: string;
+  version: string;
+  date: string;
+  title: string;
+  type: ChangeType;
+  area: string;
+  summary: string;
+  details: string[];
+  icon: typeof Sparkles;
+}> = [
+  {
+    id: "v13-today-changelog",
+    version: "V13",
+    date: "09. Aug. 2026",
+    title: "Heute & Woche plus Changelog",
+    type: "Funktion",
+    area: "Planung & System",
+    summary: "Eine ruhige Tageszentrale und ein nachvollziehbarer Verlauf aller wichtigen NEXUS-Arbeiten.",
+    details: ["Drei klare Fokus-Aufgaben", "Sieben-Tage-Überblick ohne erfundene Termine", "Eigener Changelog als Unterpunkt von Systeme"],
+    icon: CalendarCheck2,
+  },
+  {
+    id: "v12-command-center",
+    version: "V12",
+    date: "09. Aug. 2026",
+    title: "Globale Suche & Command Center",
+    type: "Funktion",
+    area: "Gesamtes System",
+    summary: "Projekte, Aufgaben, Wissen, Seiten und Schnellaktionen sind von überall erreichbar.",
+    details: ["Öffnen mit ⌘ K oder Strg K", "Tastatursteuerung mit Pfeilen und Enter", "Direkte Erfassung von Aufgaben, Notizen und Projekten"],
+    icon: Search,
+  },
+  {
+    id: "v11-mobile",
+    version: "V11",
+    date: "09. Aug. 2026",
+    title: "Mobile NEXUS-Zentrale",
+    type: "Verbesserung",
+    area: "iPhone 16 Pro",
+    summary: "Dashboard, Navigation und Erfassung wurden für die tägliche mobile Nutzung optimiert.",
+    details: ["Mobile Schnellübersicht", "Feste untere Navigation", "PWA- und Homescreen-Vorbereitung"],
+    icon: Smartphone,
+  },
+  {
+    id: "project-workspaces",
+    version: "V3 Basis",
+    date: "09. Aug. 2026",
+    title: "Professionelle Projekt-Arbeitsräume",
+    type: "Funktion",
+    area: "Projekte",
+    summary: "Projekte lassen sich öffnen und besitzen Übersicht, Aufgaben, Notizen und Einstellungen.",
+    details: ["Eigene Projektdetailseiten", "Nächste Aktion und Fortschritt", "Projektbezogene Notizen und Aufgaben"],
+    icon: LayoutDashboard,
+  },
+  {
+    id: "weekly-review",
+    version: "V3 Basis",
+    date: "09. Aug. 2026",
+    title: "Review als Entscheidungszentrale",
+    type: "Verbesserung",
+    area: "Review",
+    summary: "Der Review führt jetzt von offenen Punkten zu konkreten Wochenentscheidungen.",
+    details: ["Live-Checkliste", "Drei Wochenergebnisse", "Engpass, nächster Schritt und Verlauf"],
+    icon: TimerReset,
+  },
+  {
+    id: "backup-center",
+    version: "V3 Basis",
+    date: "09. Aug. 2026",
+    title: "Backup Center",
+    type: "Sicherheit",
+    area: "System",
+    summary: "Vollständige NEXUS-Stände können erstellt, geprüft und als JSON-Datei gesichert werden.",
+    details: ["Projekt-, Aufgaben- und Wissensdaten", "Counter und Ereignisverlauf", "Geschützte Wiederherstellung"],
+    icon: ShieldCheck,
+  },
+  {
+    id: "pfand-sync",
+    version: "V3 Basis",
+    date: "09. Aug. 2026",
+    title: "Pfand, Data Jar & Siri verbunden",
+    type: "Integration",
+    area: "Counter",
+    summary: "Data Jar bleibt führend; der Sprachbefehl „Pfand dazu“ überträgt Ereignisse in NEXUS.",
+    details: ["Pfandwert automatisch berechnet", "Ereignisverlauf in NEXUS", "Bestehender Siri-Sprachbefehl bleibt erhalten"],
+    icon: Mic2,
+  },
+];
+
+const filters: Array<"Alle" | ChangeType> = ["Alle", "Funktion", "Verbesserung", "Integration", "Sicherheit"];
+
+export function ChangelogCenter() {
+  const [filter, setFilter] = useState<(typeof filters)[number]>("Alle");
+  const visibleChanges = useMemo(() => filter === "Alle" ? changes : changes.filter((change) => change.type === filter), [filter]);
+
+  return (
+    <NexusShell active="changelog">
+      <div className="module-page changelog-page">
+        <div className="module-breadcrumb"><a href="/">NEXUS</a><ChevronRight size={12} /><a href="/systems">Systeme</a><ChevronRight size={12} /><span>Changelog</span></div>
+        <header className="module-hero">
+          <div className="module-title-group"><span className="module-page-icon"><History size={24} /></span><div><p className="eyebrow">ACTIVITY LOG</p><h1>Changelog</h1><p>Was in NEXUS gebaut, verbessert oder verbunden wurde — kompakt und dauerhaft nachvollziehbar.</p></div></div>
+        </header>
+
+        <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a className="active" href="/changelog" aria-current="page"><History size={15} />Changelog</a></nav>
+
+        <section className="module-stat-strip">
+          <article className="stat-accent"><span><Command size={17} /></span><div><small>Aktueller Stand</small><strong>V13</strong><p>Privat veröffentlicht</p></div></article>
+          <article><span><Sparkles size={17} /></span><div><small>Dokumentiert</small><strong>{changes.length}</strong><p>Wichtige Ausbauschritte</p></div></article>
+          <article><span><CheckCircle2 size={17} /></span><div><small>Heute</small><strong>{changes.length}</strong><p>Aufbauphase des Systems</p></div></article>
+          <article className="stat-green"><span><ShieldCheck size={17} /></span><div><small>Status</small><strong>Stabil</strong><p>Alle Kernseiten verfügbar</p></div></article>
+        </section>
+
+        <div className="changelog-toolbar" aria-label="Changelog filtern">{filters.map((option) => <button className={filter === option ? "active" : ""} onClick={() => setFilter(option)} key={option}>{option}</button>)}</div>
+
+        <section className="changelog-layout">
+          <div className="changelog-timeline">
+            {visibleChanges.map((change) => <article className="change-entry" key={change.id}>
+              <div className="change-marker"><span><change.icon size={18} /></span><i /></div>
+              <div className="change-card">
+                <header><div><span>{change.version}</span><em className={`change-${change.type.toLowerCase()}`}>{change.type}</em></div><time>{change.date}</time></header>
+                <p className="change-area">{change.area}</p><h2>{change.title}</h2><p>{change.summary}</p>
+                <ul>{change.details.map((detail) => <li key={detail}><CheckCircle2 size={13} />{detail}</li>)}</ul>
+              </div>
+            </article>)}
+          </div>
+
+          <aside className="changelog-next">
+            <p className="eyebrow">ALS NÄCHSTES</p><h3>NEXUS wächst kontrolliert</h3><p>Jede größere Änderung wird ab jetzt hier dokumentiert und einem Bereich zugeordnet.</p>
+            <div><span>01</span><p><strong>Benachrichtigungen</strong><small>Fälligkeiten und Systemhinweise</small></p></div>
+            <div><span>02</span><p><strong>Automations-Zentrale</strong><small>Regeln, Webhooks und Ereignisse</small></p></div>
+            <div><span>03</span><p><strong>Backup-Wiederherstellung</strong><small>Vorschau und sichere Rücksicherung</small></p></div>
+          </aside>
+        </section>
+      </div>
+    </NexusShell>
+  );
+}
