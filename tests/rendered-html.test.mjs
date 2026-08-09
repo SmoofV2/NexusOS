@@ -142,8 +142,18 @@ test("changelog documents the latest NEXUS work", async () => {
   assert.match(html, /Globale Suche &amp; Command Center/i);
   assert.match(html, /Mitteilungszentrale/i);
   assert.match(html, /Automations-Zentrale/i);
+  assert.match(html, /Geschützte Backup-Wiederherstellung/i);
   assert.match(html, /Heute &amp; Woche plus Changelog/i);
   assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
+});
+
+test("backup center advertises guarded restore protection", async () => {
+  const response = await render("/backups");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /automatischer Sicherheitskopie wiederherstellen/i);
+  assert.match(html, /Automatische Sicherheitskopie/i);
+  assert.match(html, /Backups werden geladen/i);
 });
 
 test("automation center exposes safe persistent rule controls", async () => {

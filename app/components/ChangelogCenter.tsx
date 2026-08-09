@@ -36,6 +36,17 @@ const changes: Array<{
   icon: typeof Sparkles;
 }> = [
   {
+    id: "v16-safe-restore",
+    version: "V16",
+    date: "09. Aug. 2026",
+    title: "Geschützte Backup-Wiederherstellung",
+    type: "Sicherheit",
+    area: "Backups & Datenkern",
+    summary: "Gespeicherte NEXUS-Stände lassen sich mit Vorschau, Sicherheitskopie und eindeutiger Bestätigung zurückholen.",
+    details: ["Vergleich von aktuellem und gewähltem Stand", "Automatisches Backup unmittelbar vor jeder Rücksicherung", "Wiederherstellungsprotokoll und mobile Bestätigungsansicht"],
+    icon: ShieldCheck,
+  },
+  {
     id: "v15-automations",
     version: "V15",
     date: "09. Aug. 2026",
@@ -153,7 +164,7 @@ export function ChangelogCenter() {
         <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a href="/automations"><Workflow size={15} />Automationen</a><a className="active" href="/changelog" aria-current="page"><History size={15} />Changelog</a></nav>
 
         <section className="module-stat-strip">
-          <article className="stat-accent"><span><Command size={17} /></span><div><small>Aktueller Stand</small><strong>V15</strong><p>Privat veröffentlicht</p></div></article>
+          <article className="stat-accent"><span><Command size={17} /></span><div><small>Aktueller Stand</small><strong>V16</strong><p>Privat veröffentlicht</p></div></article>
           <article><span><Sparkles size={17} /></span><div><small>Dokumentiert</small><strong>{changes.length}</strong><p>Wichtige Ausbauschritte</p></div></article>
           <article><span><CheckCircle2 size={17} /></span><div><small>Heute</small><strong>{changes.length}</strong><p>Aufbauphase des Systems</p></div></article>
           <article className="stat-green"><span><ShieldCheck size={17} /></span><div><small>Status</small><strong>Stabil</strong><p>Alle Kernseiten verfügbar</p></div></article>
@@ -175,9 +186,9 @@ export function ChangelogCenter() {
 
           <aside className="changelog-next">
             <p className="eyebrow">ALS NÄCHSTES</p><h3>NEXUS wächst kontrolliert</h3><p>Jede größere Änderung wird ab jetzt hier dokumentiert und einem Bereich zugeordnet.</p>
-            <div><span>01</span><p><strong>Backup-Wiederherstellung</strong><small>Vorschau und sichere Rücksicherung</small></p></div>
-            <div><span>02</span><p><strong>Kalender-Synchronisierung</strong><small>Exakte Termine statt Planungspool</small></p></div>
-            <div><span>03</span><p><strong>Sichere Webhooks</strong><small>Private Schlüssel und externe Trigger</small></p></div>
+            <div><span>01</span><p><strong>Kalender-Synchronisierung</strong><small>Exakte Termine statt Planungspool</small></p></div>
+            <div><span>02</span><p><strong>Sichere Webhooks</strong><small>Private Schlüssel und externe Trigger</small></p></div>
+            <div><span>03</span><p><strong>Datenimport</strong><small>Strukturierte Übernahme weiterer V2-Inhalte</small></p></div>
           </aside>
         </section>
       </div>
