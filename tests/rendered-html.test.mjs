@@ -29,7 +29,8 @@ test("server-renders the NEXUS dashboard shell", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>NEXUS OS — Dein persönliches System<\/title>/i);
-  assert.match(html, /Guten Abend, Marco/);
+  assert.match(html, /Guten Tag/);
+  assert.match(html, /Marco\./);
   assert.match(html, /COUNTER CENTER/);
   assert.match(html, /Pfand dazu/);
   assert.match(html, /17/);

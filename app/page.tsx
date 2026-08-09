@@ -152,6 +152,14 @@ function eventTime(value: string) {
   }).format(date);
 }
 
+function greetingFor(date: Date) {
+  const hour = date.getHours();
+  if (hour < 5) return "Gute Nacht";
+  if (hour < 11) return "Guten Morgen";
+  if (hour < 18) return "Guten Tag";
+  return "Guten Abend";
+}
+
 export default function HomePage() {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === "undefined") return "violet";
@@ -167,6 +175,8 @@ export default function HomePage() {
   const [counterError, setCounterError] = useState("");
   const [captureOpen, setCaptureOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [greeting, setGreeting] = useState("Guten Tag");
+  const [weekday, setWeekday] = useState("Heute");
   const [dashboardProjects, setDashboardProjects] = useState(projects);
   const [dashboardTasks, setDashboardTasks] = useState(focusTasks);
   const [dashboardKnowledge, setDashboardKnowledge] = useState(recentKnowledge);
@@ -176,6 +186,17 @@ export default function HomePage() {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem("nexus-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    function updateClockCopy() {
+      const now = new Date();
+      setGreeting(greetingFor(now));
+      setWeekday(new Intl.DateTimeFormat("de-DE", { weekday: "long" }).format(now));
+    }
+    updateClockCopy();
+    const timer = window.setInterval(updateClockCopy, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -346,8 +367,8 @@ export default function HomePage() {
           <div className="main-column">
             <section className="hero" id="overview">
               <div>
-                <p className="eyebrow">Sonntag · Systemübersicht</p>
-                <h1>Guten Abend, Marco.</h1>
+                <p className="eyebrow">{weekday} · Systemübersicht</p>
+                <h1>{greeting}, Marco.</h1>
                 <p>Alles Wichtige an einem Ort — ruhig, klar und handlungsbereit.</p>
               </div>
               <button className="primary-button" onClick={() => setCaptureOpen(true)}>
