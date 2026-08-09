@@ -17,15 +17,29 @@ function getPool(): InstanceType<typeof Pool> {
   return pool;
 }
 
+// Reproduces SQLite's plain "YYYY-MM-DD HH:MM:SS" CURRENT_TIMESTAMP text
+// format. Column DEFAULTs already use this expression directly (see
+// db/migrations/postgres/0001_init.sql) — this handles the *other* case:
+// every db/*-store.ts statement that sets a column to bare CURRENT_TIMESTAMP
+// inline (e.g. "last_attempt_at = CURRENT_TIMESTAMP" in an UPDATE). Verified
+// against real Postgres that without this, inline CURRENT_TIMESTAMP casts
+// to something like "2026-08-09 23:11:19.043837+00" instead — a different
+// format from the DEFAULT-produced value, breaking the lexicographic
+// ORDER BY these TEXT timestamp columns rely on throughout the app.
+const CURRENT_TIMESTAMP_SQL = "to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')";
+
 /**
  * Translates SQLite-style `?` positional placeholders into Postgres-style
- * `$1, $2, ...`. Safe by inspection: no SQL string in this codebase embeds a
- * literal `?` inside a quoted value. If that ever changes, this needs a real
- * tokenizer instead of a sequential regex replace.
+ * `$1, $2, ...`, and bare CURRENT_TIMESTAMP into the equivalent expression
+ * above. Safe by inspection: no SQL string in this codebase embeds a
+ * literal `?` or the word CURRENT_TIMESTAMP inside a quoted value. If that
+ * ever changes, this needs a real tokenizer instead of regex replace.
  */
 function toPostgresText(sql: string): string {
   let index = 0;
-  return sql.replace(/\?/g, () => `$${++index}`);
+  return sql
+    .replace(/\bCURRENT_TIMESTAMP\b/gi, CURRENT_TIMESTAMP_SQL)
+    .replace(/\?/g, () => `$${++index}`);
 }
 
 type Queryable = { query(text: string, values: unknown[]): Promise<{ rows: unknown[] }> };

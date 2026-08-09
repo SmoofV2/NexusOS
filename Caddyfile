@@ -1,0 +1,11 @@
+# Reverse proxy + automatic HTTPS for the self-hosted NEXUS app container.
+#
+# NEXUS_DOMAIN defaults to "localhost" (see docker-compose.yml) for local
+# testing before any real server/domain exists — Caddy automatically issues
+# a locally-trusted certificate for "localhost" (and other non-public
+# names/IPs) with no extra config. Set NEXUS_DOMAIN to a real domain in .env
+# once you have a VPS + DNS pointed at it, and Caddy automatically switches
+# to a real Let's Encrypt certificate instead — same file, no changes needed.
+{$NEXUS_DOMAIN} {
+	reverse_proxy app:3000
+}
