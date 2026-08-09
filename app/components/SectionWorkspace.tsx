@@ -353,6 +353,7 @@ function CounterPage() {
     try {
       const response = await fetch("/api/counters/pfand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: delta > 0 ? "Added" : "Removed", bottles: delta, source: "App", idempotencyKey: `nexus-counter-page-${crypto.randomUUID()}` }) });
       const data = (await response.json()) as { counter?: PfandCounter; error?: string };
+      if (data.counter) setCounter(data.counter);
       if (!response.ok || !data.counter) throw new Error(data.error || "Änderung fehlgeschlagen");
       setCounter(data.counter); setNotice(delta > 0 ? "+1 Flasche gespeichert" : "−1 Flasche gespeichert"); window.setTimeout(() => setNotice(""), 2200);
     } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Änderung fehlgeschlagen"); }
@@ -366,7 +367,7 @@ function CounterPage() {
         <article className="counter-focus-card">
           <div className="counter-focus-top"><span className="counter-bottle-large"><i /></span><div><p>PFAND · AKTIV</p><strong>{counter?.currentCount ?? 17}</strong><span>{counter?.unitLabel ?? "Flaschen"}</span></div></div>
           <div className="counter-money"><span><small>Gesamtwert</small><strong>{money(total, counter?.currency)}</strong></span><span><small>Wert je Einheit</small><strong>{money(counter?.unitValueCents ?? 50, counter?.currency)}</strong></span></div>
-          <div className="counter-page-actions"><button onClick={() => change(-1)} disabled={!counter || busy}><Minus size={19} />Korrigieren</button><button onClick={() => change(1)} disabled={!counter || busy}>{busy ? <RotateCcw className="spinner-icon" size={18} /> : <Plus size={19} />}Flasche hinzufügen</button></div>
+          <div className="counter-page-actions"><button onClick={() => change(-1)} disabled={!counter || counter.currentCount <= 0 || busy}><Minus size={19} />Korrigieren</button><button onClick={() => change(1)} disabled={!counter || busy}>{busy ? <RotateCcw className="spinner-icon" size={18} /> : <Plus size={19} />}Flasche hinzufügen</button></div>
           {error && <p className="counter-page-error">{error}</p>}
           <div className="counter-truth"><Database size={16} /><span><strong>Dauerhaft gespeichert</strong><small>Jede Änderung erzeugt ein eigenes Ereignis; doppelte Aufrufe werden erkannt.</small></span></div>
         </article>
@@ -429,6 +430,25 @@ function KnowledgePage() {
 }
 
 function FinancePage() {
+  const [counter, setCounter] = useState<PfandCounter | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/counters/pfand")
+      .then(async (response) => {
+        const data = (await response.json()) as { counter?: PfandCounter };
+        if (!response.ok || !data.counter) throw new Error("Counter nicht verfügbar");
+        if (!cancelled) setCounter(data.counter);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  const pfandValue = counter ? money(counter.currentCount * counter.unitValueCents, counter.currency) : "Wird geladen …";
+  const pfandCalculation = counter
+    ? `${counter.currentCount} ${counter.unitLabel} × ${money(counter.unitValueCents, counter.currency)}`
+    : "Counter wird geladen";
+
   return (
     <>
       <PageIntro section="finance" action="Eintrag" />
@@ -436,13 +456,13 @@ function FinancePage() {
       <StatStrip items={[
         { label: "Verbundene Konten", value: "0", detail: "Noch nicht eingerichtet", icon: WalletCards },
         { label: "Aktive Budgets", value: "0", detail: "Noch nicht eingerichtet", icon: CircleDollarSign },
-        { label: "Messbarer Pfandwert", value: "8,50 PLN", detail: "Aus dem Counter", icon: PackageCheck, tone: "accent" },
+        { label: "Messbarer Pfandwert", value: pfandValue, detail: "Live aus dem Counter", icon: PackageCheck, tone: "accent" },
         { label: "Sparziele", value: "0", detail: "Keine Daten übernommen", icon: Goal },
       ]} />
       <section className="finance-page-grid">
         <article className="module-table-card finance-source-card">
           <div className="module-card-title"><div><p className="eyebrow">WERTQUELLEN</p><h2>Was bereits messbar ist</h2></div><BarChart3 size={18} /></div>
-          <div className="finance-source-row"><span><PackageCheck size={18} /></span><span><strong>Pfand</strong><small>17 Flaschen × 0,50 PLN</small></span><b>8,50 PLN</b><i>Counter</i></div>
+          <div className="finance-source-row"><span><PackageCheck size={18} /></span><span><strong>Pfand</strong><small>{pfandCalculation}</small></span><b>{pfandValue}</b><i>Counter</i></div>
           <div className="finance-empty-row"><Plus size={16} /><span><strong>Weitere Wertquelle verbinden</strong><small>Konten und Budgets folgen nach Auswahl deiner Finanzstruktur.</small></span></div>
         </article>
         <article className="finance-logic-card"><p className="eyebrow">LOGIK</p><h2>Drei klare Ebenen</h2><div><span>01</span><p><strong>Erfassen</strong><small>Einnahmen und Ausgaben</small></p></div><div><span>02</span><p><strong>Verstehen</strong><small>Budget und Verlauf prüfen</small></p></div><div><span>03</span><p><strong>Entscheiden</strong><small>Nächste finanzielle Aktion</small></p></div></article>

@@ -5,6 +5,7 @@ import {
 } from "../../../../db/counter-store";
 
 const allowedSources = new Set(["App", "Shortcut", "Siri", "Correction"]);
+const allowedActions = new Set(["Added", "Removed", "Correction"]);
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Unbekannter Counter-Fehler";
@@ -20,27 +21,46 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  let rawBody: unknown;
   try {
-    const body = (await request.json()) as {
-      action?: string;
-      bottles?: number;
-      delta?: number;
-      source?: string;
-      note?: string;
-      idempotencyKey?: string;
-    };
-    const delta = Number.isInteger(body.delta)
-      ? Number(body.delta)
-      : Number(body.bottles ?? 1);
-    const action = body.action?.trim() || (delta < 0 ? "Removed" : "Added");
-    const source = body.source?.trim() || "App";
-    const idempotencyKey = body.idempotencyKey?.trim() || crypto.randomUUID();
+    rawBody = await request.json();
+  } catch {
+    return Response.json({ error: "Ungültiges JSON." }, { status: 400 });
+  }
 
-    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 25) {
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return Response.json({ error: "Die Anfrage muss ein JSON-Objekt enthalten." }, { status: 400 });
+  }
+
+  try {
+    const body = rawBody as Record<string, unknown>;
+    const delta = body.delta ?? body.bottles ?? 1;
+
+    if (typeof delta !== "number" || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 25) {
       return Response.json(
         { error: "bottles/delta muss zwischen -25 und 25 liegen und darf nicht 0 sein." },
         { status: 400 },
       );
+    }
+
+    const action = body.action === undefined
+      ? (delta < 0 ? "Removed" : "Added")
+      : typeof body.action === "string" ? body.action.trim() : "";
+    const source = body.source === undefined
+      ? "App"
+      : typeof body.source === "string" ? body.source.trim() : "";
+    const idempotencyKey = body.idempotencyKey === undefined
+      ? crypto.randomUUID()
+      : typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+    const note = body.note === undefined || body.note === null
+      ? null
+      : typeof body.note === "string" ? body.note.trim().slice(0, 240) || null : undefined;
+
+    if (!allowedActions.has(action)) {
+      return Response.json({ error: "Unbekannte Aktion." }, { status: 400 });
+    }
+    if ((action === "Added" && delta < 0) || (action === "Removed" && delta > 0)) {
+      return Response.json({ error: "Aktion und Flaschenänderung widersprechen sich." }, { status: 400 });
     }
     if (!allowedSources.has(source)) {
       return Response.json({ error: "Unbekannte Quelle." }, { status: 400 });
@@ -51,6 +71,9 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    if (note === undefined) {
+      return Response.json({ error: "note muss Text sein." }, { status: 400 });
+    }
 
     await ensureCounterStorage();
     const result = await addPfandEvent({
@@ -59,8 +82,15 @@ export async function POST(request: Request) {
       action,
       delta,
       source,
-      note: body.note?.trim().slice(0, 240) || null,
+      note,
     });
+
+    if (result.rejected) {
+      return Response.json(
+        { error: "Der Pfandstand kann nicht unter 0 fallen.", counter: result.counter },
+        { status: 409 },
+      );
+    }
 
     return Response.json(result, { status: result.inserted ? 201 : 200 });
   } catch (error) {

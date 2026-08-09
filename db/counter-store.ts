@@ -160,21 +160,57 @@ export async function addPfandEvent(input: {
   note?: string | null;
 }) {
   const db = getCounterDatabase();
+  const existing = await db
+    .prepare("SELECT id FROM counter_events WHERE idempotency_key = ?")
+    .bind(input.idempotencyKey)
+    .first<{ id: string }>();
+
+  if (existing) {
+    return {
+      inserted: false,
+      duplicate: true,
+      rejected: false,
+      counter: await getPfandCounter(),
+    };
+  }
+
   const inserted = await db
     .prepare(`INSERT OR IGNORE INTO counter_events (
       id, idempotency_key, counter_id, action, delta, value_cents, source, note
-    ) VALUES (?, ?, 'pfand', ?, ?, ?, ?, ?)
+    )
+    SELECT ?, ?, counter.id, ?, ?, ? * counter.unit_value_cents, ?, ?
+    FROM counters AS counter
+    WHERE counter.id = 'pfand' AND counter.current_count + ? >= 0
     RETURNING id`)
     .bind(
       input.id,
       input.idempotencyKey,
       input.action,
       input.delta,
-      input.delta * 50,
+      input.delta,
       input.source,
       input.note ?? null,
+      input.delta,
     )
     .first<{ id: string }>();
 
-  return { inserted: Boolean(inserted), counter: await getPfandCounter() };
+  if (!inserted) {
+    const duplicate = await db
+      .prepare("SELECT id FROM counter_events WHERE idempotency_key = ?")
+      .bind(input.idempotencyKey)
+      .first<{ id: string }>();
+    return {
+      inserted: false,
+      duplicate: Boolean(duplicate),
+      rejected: !duplicate,
+      counter: await getPfandCounter(),
+    };
+  }
+
+  return {
+    inserted: true,
+    duplicate: false,
+    rejected: false,
+    counter: await getPfandCounter(),
+  };
 }

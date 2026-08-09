@@ -74,3 +74,10 @@ test("workspace navigation uses reliable document links", async () => {
     assert.match(html, new RegExp(`<a[^>]+href=["']${href}["']`, "i"), href);
   }
 });
+
+test("mobile navigation marks only the current workspace destination", async () => {
+  const response = await render("/tasks");
+  const html = await response.text();
+  assert.match(html, /<a class="active" href="\/tasks">/i);
+  assert.doesNotMatch(html, /<a class="active" href="\/counter">/i);
+});

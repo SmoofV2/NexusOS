@@ -36,6 +36,12 @@ export type SectionId =
 
 type Theme = "violet" | "blue" | "green";
 
+const themeLabels: Record<Theme, string> = {
+  violet: "Violettes Farbschema",
+  blue: "Blaues Farbschema",
+  green: "Grünes Farbschema",
+};
+
 const navigation = [
   { id: "overview", label: "Übersicht", href: "/", icon: Home },
   { id: "projects", label: "Projekte", href: "/projects", icon: FolderKanban },
@@ -130,7 +136,7 @@ export function NexusShell({
                 <button
                   key={color}
                   className={`theme-dot theme-${color} ${theme === color ? "selected" : ""}`}
-                  aria-label={`${color}es Farbschema`}
+                  aria-label={themeLabels[color]}
                   onClick={() => setTheme(color)}
                 />
               ))}
@@ -143,10 +149,10 @@ export function NexusShell({
         {children}
 
         <nav className="mobile-nav section-mobile-nav" aria-label="Mobile Navigation">
-          <a href="/"><Home size={19} /><span>Home</span></a>
-          <a href="/tasks"><ListTodo size={19} /><span>Aufgaben</span></a>
+          <a className={active === "overview" ? "active" : ""} href="/"><Home size={19} /><span>Home</span></a>
+          <a className={active === "tasks" ? "active" : ""} href="/tasks"><ListTodo size={19} /><span>Aufgaben</span></a>
           <button className="capture-nav" onClick={() => setCaptureOpen(true)}><Plus size={19} /><span>Erfassen</span></button>
-          <a href="/counter"><Gauge size={19} /><span>Counter</span></a>
+          <a className={active === "counter" ? "active" : ""} href="/counter"><Gauge size={19} /><span>Counter</span></a>
           <button onClick={() => setMobileMenu(true)}><Menu size={19} /><span>Mehr</span></button>
         </nav>
       </section>

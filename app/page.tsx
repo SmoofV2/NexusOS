@@ -36,6 +36,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 type Theme = "violet" | "blue" | "green";
 
+const themeLabels: Record<Theme, string> = {
+  violet: "Violettes Farbschema",
+  blue: "Blaues Farbschema",
+  green: "Grünes Farbschema",
+};
+
 type CounterEvent = {
   id: string;
   action: string;
@@ -206,6 +212,7 @@ export default function HomePage() {
         }),
       });
       const data = (await response.json()) as { counter?: PfandCounter; error?: string };
+      if (data.counter) setCounter(data.counter);
       if (!response.ok || !data.counter) throw new Error(data.error || "Änderung fehlgeschlagen");
       setCounter(data.counter);
       setNotice(delta > 0 ? "Eine Flasche wurde hinzugefügt." : "Eine Flasche wurde abgezogen.");
@@ -265,7 +272,7 @@ export default function HomePage() {
                 <button
                   key={color}
                   className={`theme-dot theme-${color} ${theme === color ? "selected" : ""}`}
-                  aria-label={`${color}es Farbschema`}
+                  aria-label={themeLabels[color]}
                   onClick={() => setTheme(color)}
                 />
               ))}
@@ -380,7 +387,7 @@ export default function HomePage() {
                     <span>{money(counter?.unitValueCents ?? 50, counter?.currency)} pro Flasche</span>
                   </div>
                   <div className="counter-controls">
-                    <button onClick={() => changeCounter(-1)} disabled={counterBusy || !counter} aria-label="Eine Flasche abziehen"><Minus size={20} /></button>
+                    <button onClick={() => changeCounter(-1)} disabled={counterBusy || !counter || counter.currentCount <= 0} aria-label="Eine Flasche abziehen"><Minus size={20} /></button>
                     <button className="add-button" onClick={() => changeCounter(1)} disabled={counterBusy || !counter}>
                       {counterBusy ? <span className="spinner" /> : <Plus size={20} />}
                       1 Flasche
@@ -463,7 +470,7 @@ export default function HomePage() {
           ].map((item) => (
             <button
               key={item.label}
-              className={item.label === "Erfassen" ? "capture-nav" : ""}
+              className={item.label === "Erfassen" ? "capture-nav" : item.target === "/" ? "active" : ""}
               onClick={() => item.target === "capture" ? setCaptureOpen(true) : item.target === "menu" ? setMobileMenu(true) : navigate(item.label, item.target)}
             >
               <item.icon size={19} /><span>{item.label}</span>
