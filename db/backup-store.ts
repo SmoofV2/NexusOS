@@ -71,6 +71,22 @@ type RestoreRow = {
 
 type SnapshotData = Record<string, Array<Record<string, unknown>>>;
 
+const supportedBackupFormats = new Set([
+  "nexus-backup-v1",
+  "nexus-backup-v2",
+  "nexus-backup-v3",
+]);
+
+const requiredImportSections = [
+  "projects",
+  "tasks",
+  "knowledgeItems",
+  "projectNotes",
+  "counters",
+  "counterEvents",
+  "counterSyncState",
+] as const;
+
 function database() {
   if (!env.DB) throw new Error("Der NEXUS-Datenspeicher ist nicht verbunden.");
   return env.DB;
@@ -214,7 +230,7 @@ export async function getBackup(id: string): Promise<BackupDetail | null> {
   return { ...summary(row), snapshot: JSON.parse(row.snapshot_json) as Record<string, unknown> };
 }
 
-function snapshotData(snapshot: Record<string, unknown>) {
+export function snapshotData(snapshot: Record<string, unknown>) {
   if (!snapshot.data || typeof snapshot.data !== "object" || Array.isArray(snapshot.data)) return null;
   const data = snapshot.data as Record<string, unknown>;
   const normalized: SnapshotData = {};
@@ -223,6 +239,81 @@ function snapshotData(snapshot: Record<string, unknown>) {
     normalized[key] = value as Array<Record<string, unknown>>;
   }
   return normalized;
+}
+
+function importedSnapshotDetails(snapshot: Record<string, unknown>) {
+  const serialized = JSON.stringify(snapshot);
+  if (serialized.length > 2_000_000) {
+    throw new Error("Die Importdatei überschreitet die sichere Höchstgröße von 2 MB.");
+  }
+  const format = typeof snapshot.format === "string" ? snapshot.format : "";
+  if (!supportedBackupFormats.has(format)) {
+    throw new Error("Die Datei ist kein unterstütztes NEXUS-Backup (V1 bis V3).");
+  }
+  const data = snapshotData(snapshot);
+  if (!data || !requiredImportSections.every((key) => Array.isArray(data[key]))) {
+    throw new Error("Das NEXUS-Backup ist unvollständig und kann nicht sicher importiert werden.");
+  }
+  const totalRecords = Object.values(data).reduce((total, records) => total + records.length, 0);
+  if (totalRecords > 2500) {
+    throw new Error("Das Backup enthält mehr als 2.500 Einträge und ist für den geschützten Direktimport zu groß.");
+  }
+  return {
+    format,
+    data,
+    counts: {
+      projects: data.projects.length,
+      tasks: data.tasks.length,
+      knowledge: data.knowledgeItems.length,
+      notes: data.projectNotes.length,
+      counters: data.counters.length,
+    },
+  };
+}
+
+export async function previewImportedBackup(filename: string, snapshot: Record<string, unknown>) {
+  await ensureBackupStorage();
+  await ensureAutomationStorage();
+  await ensureCalendarStorage();
+  const { counts } = importedSnapshotDetails(snapshot);
+  const imported: BackupDetail = {
+    id: "import-preview",
+    name: filename.trim().slice(0, 160) || "NEXUS Import",
+    kind: "Importvorschau",
+    snapshot,
+    projectCount: counts.projects,
+    taskCount: counts.tasks,
+    knowledgeCount: counts.knowledge,
+    noteCount: counts.notes,
+    counterCount: counts.counters,
+    createdAt: new Date().toISOString(),
+  };
+  return getRestorePreview(imported);
+}
+
+export async function createImportedBackup(filename: string, snapshot: Record<string, unknown>) {
+  await ensureBackupStorage();
+  await ensureAutomationStorage();
+  await ensureCalendarStorage();
+  const { counts } = importedSnapshotDetails(snapshot);
+  const cleanFilename = filename.trim().slice(0, 160) || "NEXUS Backup.json";
+  const name = cleanFilename.replace(/\.json$/i, "").trim().slice(0, 120) || "NEXUS Import";
+  const id = crypto.randomUUID();
+  await database().prepare(`INSERT INTO backups
+    (id, name, kind, snapshot_json, project_count, task_count, knowledge_count, note_count, counter_count)
+    VALUES (?, ?, 'Import', ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      id,
+      `Import · ${name}`,
+      JSON.stringify(snapshot),
+      counts.projects,
+      counts.tasks,
+      counts.knowledge,
+      counts.notes,
+      counts.counters,
+    )
+    .run();
+  return getBackup(id);
 }
 
 async function tableCount(table: string) {
@@ -237,8 +328,7 @@ async function tableCount(table: string) {
 export async function getRestorePreview(backup: BackupDetail): Promise<RestorePreview> {
   const data = snapshotData(backup.snapshot);
   const format = typeof backup.snapshot.format === "string" ? backup.snapshot.format : "unbekannt";
-  const required = ["projects", "tasks", "knowledgeItems", "projectNotes", "counters", "counterEvents", "counterSyncState"];
-  const compatible = Boolean(data && required.every((key) => Array.isArray(data[key])));
+  const compatible = Boolean(data && requiredImportSections.every((key) => Array.isArray(data[key])));
   const current = await Promise.all([
     tableCount("projects"),
     tableCount("tasks"),
@@ -336,8 +426,7 @@ export async function restoreBackup(backupId: string) {
   const backup = await getBackup(backupId);
   if (!backup) return null;
   const data = snapshotData(backup.snapshot);
-  const required = ["projects", "tasks", "knowledgeItems", "projectNotes", "counters", "counterEvents", "counterSyncState"];
-  if (!data || !required.every((key) => Array.isArray(data[key]))) {
+  if (!data || !requiredImportSections.every((key) => Array.isArray(data[key]))) {
     throw new Error("Dieses Backup ist nicht vollständig genug für eine sichere Wiederherstellung.");
   }
   const recordsToRestore = Object.values(data).reduce((total, records) => total + records.length, 0);

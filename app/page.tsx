@@ -15,6 +15,7 @@ import {
   CircleDollarSign,
   Cloud,
   Command,
+  FileUp,
   FolderKanban,
   Gauge,
   Home,
@@ -112,6 +113,7 @@ const navigation = [
   { label: "Systeme", icon: Boxes, href: "/systems" },
   { label: "Mitteilungen", icon: Bell, href: "/notifications", nested: true },
   { label: "Automationen", icon: Zap, href: "/automations", nested: true },
+  { label: "Datenimport", icon: FileUp, href: "/import", nested: true },
   { label: "Changelog", icon: History, href: "/changelog", nested: true },
   { label: "Backups", icon: Archive, href: "/backups" },
 ];

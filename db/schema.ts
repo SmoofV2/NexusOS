@@ -206,6 +206,26 @@ export const backupRestores = sqliteTable(
   (table) => [index("idx_backup_restores_created").on(table.createdAt)],
 );
 
+export const dataImports = sqliteTable(
+  "data_imports",
+  {
+    id: text("id").primaryKey(),
+    filename: text("filename").notNull(),
+    format: text("format").notNull(),
+    mode: text("mode").notNull(),
+    backupId: text("backup_id")
+      .notNull()
+      .references(() => backups.id),
+    restoreId: text("restore_id").references(() => backupRestores.id),
+    status: text("status").notNull().default("In Arbeit"),
+    countsJson: text("counts_json").notNull().default("{}"),
+    message: text("message").notNull().default(""),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    completedAt: text("completed_at"),
+  },
+  (table) => [index("idx_data_imports_created").on(table.createdAt)],
+);
+
 export const automationRules = sqliteTable(
   "automation_rules",
   {

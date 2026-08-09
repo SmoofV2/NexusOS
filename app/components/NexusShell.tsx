@@ -10,6 +10,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   Command,
+  FileUp,
   FolderKanban,
   Gauge,
   Home,
@@ -44,6 +45,7 @@ export type SectionId =
   | "systems"
   | "notifications"
   | "automations"
+  | "import"
   | "changelog"
   | "backups"
   | "settings";
@@ -69,6 +71,7 @@ const navigation = [
   { id: "systems", label: "Systeme", href: "/systems", icon: Boxes },
   { id: "notifications", label: "Mitteilungen", href: "/notifications", icon: Bell, nested: true },
   { id: "automations", label: "Automationen", href: "/automations", icon: Workflow, nested: true },
+  { id: "import", label: "Datenimport", href: "/import", icon: FileUp, nested: true },
   { id: "changelog", label: "Changelog", href: "/changelog", icon: History, nested: true },
   { id: "backups", label: "Backups", href: "/backups", icon: Archive },
 ] as const;

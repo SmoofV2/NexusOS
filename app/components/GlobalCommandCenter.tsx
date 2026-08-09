@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarCheck2,
   CalendarDays,
+  FileUp,
   FolderKanban,
   Gauge,
   Home,
@@ -85,6 +86,7 @@ const sectionEntries: SearchEntry[] = [
   { id: "section-systems", kind: "Bereich", title: "Systeme", subtitle: "Integrationen und Systemstatus", keywords: "system integration status", href: "/systems" },
   { id: "section-notifications", kind: "Bereich", title: "Mitteilungen", subtitle: "Aufgaben-, Review- und Systemhinweise", keywords: "benachrichtigung mitteilung hinweis alarm reminder", href: "/notifications" },
   { id: "section-automations", kind: "Bereich", title: "Automationen", subtitle: "Regeln, Verbindungen und Ereignisse", keywords: "automation regel workflow webhook ereignis shortcut siri", href: "/automations" },
+  { id: "section-import", kind: "Bereich", title: "Datenimport", subtitle: "NEXUS-Backups sicher prüfen und übernehmen", keywords: "daten import json backup migration wiederherstellen", href: "/import" },
   { id: "section-changelog", kind: "Bereich", title: "Changelog", subtitle: "Tätigkeiten und NEXUS-Änderungen", keywords: "changelog aktivitäten tätigkeiten version verlauf", href: "/changelog" },
   { id: "section-backups", kind: "Bereich", title: "Backups", subtitle: "Gespeicherte Stände und Export", keywords: "backup sicherung wiederherstellung export", href: "/backups" },
   { id: "section-settings", kind: "Bereich", title: "Einstellungen", subtitle: "NEXUS anpassen und verwalten", keywords: "settings einstellungen farben", href: "/settings" },
@@ -98,6 +100,7 @@ const actionEntries: SearchEntry[] = [
   { id: "action-review", kind: "Aktion", title: "Weekly Review starten", subtitle: "Die aktuelle Woche klären", keywords: "review starten woche planen", href: "/review" },
   { id: "action-calendar", kind: "Aktion", title: "Termin planen", subtitle: "Kalender öffnen und Zeit festlegen", keywords: "termin kalender datum zeit planen neu", href: "/calendar" },
   { id: "action-backup", kind: "Aktion", title: "Backup Center öffnen", subtitle: "Neuen Systemstand sichern", keywords: "backup erstellen sicherung", href: "/backups" },
+  { id: "action-import", kind: "Aktion", title: "Backup-Datei importieren", subtitle: "Datei prüfen oder sicher wiederherstellen", keywords: "daten import json backup datei migration", href: "/import" },
 ];
 
 function normalize(value: string) {
@@ -112,6 +115,7 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   if (entry.id === "action-review" || entry.id === "section-review") return <TimerReset size={18} />;
   if (entry.id === "action-calendar") return <CalendarDays size={18} />;
   if (entry.id === "action-backup" || entry.id === "section-backups") return <Archive size={18} />;
+  if (entry.id === "action-import" || entry.id === "section-import") return <FileUp size={18} />;
   if (entry.id === "section-home") return <Home size={18} />;
   if (entry.id === "section-today") return <CalendarCheck2 size={18} />;
   if (entry.id === "section-calendar") return <CalendarDays size={18} />;

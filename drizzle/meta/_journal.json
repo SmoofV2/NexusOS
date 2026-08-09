@@ -57,6 +57,13 @@
       "when": 1786300235849,
       "tag": "0007_loud_harpoon",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1786302992388,
+      "tag": "0008_luxuriant_junta",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import "./section-pages.css";
 import "./project-workspace.css";
 import "./backup-center.css";
 import "./calendar-center.css";
+import "./data-import-center.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

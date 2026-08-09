@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock3,
   Database,
+  FileUp,
   History,
   Info,
   LoaderCircle,
@@ -169,7 +170,7 @@ export function AutomationCenter() {
           <button className="module-secondary-action" type="button" onClick={() => { setLoading(true); loadAutomations(); }} disabled={loading}><RefreshCw size={15} />Aktualisieren</button>
         </header>
 
-        <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a className="active" href="/automations" aria-current="page"><Workflow size={15} />Automationen</a><a href="/changelog"><History size={15} />Changelog</a></nav>
+        <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a className="active" href="/automations" aria-current="page"><Workflow size={15} />Automationen</a><a href="/import"><FileUp size={15} />Datenimport</a><a href="/changelog"><History size={15} />Changelog</a></nav>
 
         <section className="module-stat-strip">
           <article className="stat-accent"><span><Zap size={17} /></span><div><small>Aktive Regeln</small><strong>{loading ? "–" : activeRules}</strong><p>von {rules.length || "–"} Regeln</p></div></article>

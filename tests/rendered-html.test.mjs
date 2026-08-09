@@ -55,6 +55,7 @@ test("server-renders every NEXUS workspace page", async () => {
     ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
     ["/notifications", "Mitteilungen | NEXUS OS", "NOTIFICATION CENTER"],
     ["/automations", "Automationen | NEXUS OS", "AUTOMATION CENTER"],
+    ["/import", "Datenimport | NEXUS OS", "DATA IMPORT CENTER"],
     ["/changelog", "Changelog | NEXUS OS", "ACTIVITY LOG"],
     ["/backups", "Backups | NEXUS OS", "BACKUP CENTER"],
     ["/settings", "Einstellungen | NEXUS OS", "NEXUS CONTROL"],
@@ -85,6 +86,7 @@ test("workspace navigation uses reliable document links", async () => {
     "/systems",
     "/notifications",
     "/automations",
+    "/import",
     "/changelog",
     "/backups",
     "/settings",
@@ -128,7 +130,7 @@ test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
 });
 
 test("global command center is available across the dashboard and workspaces", async () => {
-  for (const path of ["/", "/today", "/calendar", "/projects", "/review", "/notifications", "/automations", "/changelog", "/settings"]) {
+  for (const path of ["/", "/today", "/calendar", "/projects", "/review", "/notifications", "/automations", "/import", "/changelog", "/settings"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
     const html = await response.text();
@@ -146,6 +148,7 @@ test("changelog documents the latest NEXUS work", async () => {
   assert.match(html, /Automations-Zentrale/i);
   assert.match(html, /Geschützte Backup-Wiederherstellung/i);
   assert.match(html, /NEXUS Kalender &amp; exakte Termine/i);
+  assert.match(html, /Geschütztes Datenimport-Center/i);
   assert.match(html, /Heute &amp; Woche plus Changelog/i);
   assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
 });
@@ -169,6 +172,18 @@ test("backup center advertises guarded restore protection", async () => {
   assert.match(html, /Backups werden geladen/i);
 });
 
+test("data import center exposes guarded preview and mobile-safe choices", async () => {
+  const response = await render("/import");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /JSON-Datei auswählen/i);
+  assert.match(html, /Nur als Backup speichern/i);
+  assert.match(html, /Importieren &amp; wiederherstellen/i);
+  assert.match(html, /Importverlauf/i);
+  assert.match(html, /Nur NEXUS-Sicherungen/i);
+  assert.match(html, /href="\/backups"/i);
+});
+
 test("automation center exposes safe persistent rule controls", async () => {
   const response = await render("/automations");
   assert.equal(response.status, 200);
@@ -178,6 +193,7 @@ test("automation center exposes safe persistent rule controls", async () => {
   assert.match(html, /Sicherer Testmodus/i);
   assert.match(html, /href="\/notifications"/i);
   assert.match(html, /href="\/changelog"/i);
+  assert.match(html, /href="\/import"/i);
 });
 
 test("notification center exposes device-local controls", async () => {
@@ -188,4 +204,5 @@ test("notification center exposes device-local controls", async () => {
   assert.match(html, /Was angezeigt wird/i);
   assert.match(html, /Bevorzugte Uhrzeit/i);
   assert.match(html, /href="\/changelog"/i);
+  assert.match(html, /href="\/import"/i);
 });

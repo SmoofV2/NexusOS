@@ -12,6 +12,7 @@ import {
   Clock3,
   Database,
   Gauge,
+  FileUp,
   ListTodo,
   LoaderCircle,
   Settings,
@@ -242,7 +243,7 @@ export function NotificationCenter() {
         <div className="module-breadcrumb"><a href="/">NEXUS</a><ChevronRight size={12} /><a href="/systems">Systeme</a><ChevronRight size={12} /><span>Mitteilungen</span></div>
         <header className="module-hero"><div className="module-title-group"><span className="module-page-icon"><BellRing size={24} /></span><div><p className="eyebrow">NOTIFICATION CENTER</p><h1>Mitteilungen</h1><p>Wichtige Hinweise aus Aufgaben, Review und Counter — ohne unnötigen Lärm.</p></div></div>{unread.length > 0 && <button className="module-secondary-action" onClick={markAllRead}><Check size={15} />Alle gelesen</button>}</header>
 
-        <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a className="active" href="/notifications" aria-current="page"><Bell size={15} />Mitteilungen</a><a href="/automations"><Workflow size={15} />Automationen</a><a href="/changelog"><Clock3 size={15} />Changelog</a></nav>
+        <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a className="active" href="/notifications" aria-current="page"><Bell size={15} />Mitteilungen</a><a href="/automations"><Workflow size={15} />Automationen</a><a href="/import"><FileUp size={15} />Datenimport</a><a href="/changelog"><Clock3 size={15} />Changelog</a></nav>
 
         <section className="module-stat-strip">
           <article className="stat-accent"><span><Bell size={17} /></span><div><small>Ungelesen</small><strong>{unread.length}</strong><p>Aktuell relevant</p></div></article>
