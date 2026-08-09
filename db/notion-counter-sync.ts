@@ -15,6 +15,15 @@ type NotionPage = {
   }>;
 };
 
+type PfandLogEvent = {
+  id: string;
+  createdAt: string;
+  balance: number;
+  bottles: number;
+  action: "Added" | "Returned" | "Correction" | "Reset";
+  source: string;
+};
+
 function notionToken() {
   const runtimeEnv = env as unknown as { NEXUS_NOTION_TOKEN?: string };
   const token = runtimeEnv.NEXUS_NOTION_TOKEN?.trim();
@@ -32,7 +41,7 @@ export async function synchronizePfandFromNotion() {
     },
     body: JSON.stringify({
       sorts: [{ timestamp: "created_time", direction: "descending" }],
-      page_size: 20,
+      page_size: 100,
       result_type: "page",
     }),
   });
@@ -40,20 +49,40 @@ export async function synchronizePfandFromNotion() {
   const body = await response.json() as { results?: NotionPage[]; message?: string };
   if (!response.ok) throw new Error(body.message || "Der Notion-Pfand-Log ist gerade nicht erreichbar.");
 
-  const latest = body.results?.find((page) => {
+  const events = (body.results ?? []).flatMap((page): PfandLogEvent[] => {
     const balance = page.properties?.["Balance Bottles"]?.number;
+    const bottles = page.properties?.Bottles?.number;
+    const action = page.properties?.Action?.select?.name;
+    const source = page.properties?.Source?.select?.name;
     const isTest = page.properties?.["Test Entry"]?.checkbox === true;
-    return page.object === "page" && Boolean(page.id && page.created_time)
-      && Number.isInteger(balance) && (balance as number) >= 0 && (balance as number) <= 100000 && !isTest;
-  });
-  const balance = latest?.properties?.["Balance Bottles"]?.number;
-  if (!latest?.id || !latest.created_time || !Number.isInteger(balance)) {
+    if (page.object !== "page" || !page.id || !page.created_time || isTest
+      || !Number.isInteger(balance) || (balance as number) < 0 || (balance as number) > 100000
+      || !["Added", "Returned", "Correction", "Reset"].includes(action ?? "")) return [];
+    return [{
+      id: page.id,
+      createdAt: page.created_time,
+      balance: balance as number,
+      bottles: Number.isInteger(bottles) && (bottles as number) > 0 ? bottles as number : 1,
+      action: action as PfandLogEvent["action"],
+      source: source || "Notion Pfand Log",
+    }];
+  }).sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
+
+  if (!events.length) {
     throw new Error("Im Pfand-Log wurde noch kein gültiger Gesamtstand gefunden.");
   }
 
-  return synchronizePfandBalance({
-    externalId: latest.id,
-    balance: balance as number,
-    externalCreatedAt: latest.created_time,
-  });
+  let result: Awaited<ReturnType<typeof synchronizePfandBalance>> | null = null;
+  for (const event of events) {
+    result = await synchronizePfandBalance({
+      externalId: event.id,
+      balance: event.balance,
+      externalCreatedAt: event.createdAt,
+      action: event.action,
+      bottles: event.bottles,
+      externalSource: event.source,
+    });
+  }
+  if (!result) throw new Error("Der Data-Jar-Abgleich konnte nicht abgeschlossen werden.");
+  return result;
 }

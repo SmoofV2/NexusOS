@@ -149,6 +149,7 @@ test("changelog documents the latest NEXUS work", async () => {
   assert.match(html, /Geschützte Backup-Wiederherstellung/i);
   assert.match(html, /NEXUS Kalender &amp; exakte Termine/i);
   assert.match(html, /Geschütztes Datenimport-Center/i);
+  assert.match(html, /Bestätigte Data-Jar-Synchronisierung/i);
   assert.match(html, /Heute &amp; Woche plus Changelog/i);
   assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
 });
@@ -191,9 +192,18 @@ test("automation center exposes safe persistent rule controls", async () => {
   assert.match(html, /Regeln werden geladen/i);
   assert.match(html, /Ereignisprotokoll/i);
   assert.match(html, /Sicherer Testmodus/i);
+  assert.match(html, /Bestätigter Gesamtstand über Pfand Log/i);
   assert.match(html, /href="\/notifications"/i);
   assert.match(html, /href="\/changelog"/i);
   assert.match(html, /href="\/import"/i);
+});
+
+test("counter center documents the verified Data Jar readback", async () => {
+  const response = await render("/counter");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Data Jar wird zuerst aktualisiert und danach erneut gelesen/i);
+  assert.match(html, /bestätigte Gesamtstand/i);
 });
 
 test("notification center exposes device-local controls", async () => {

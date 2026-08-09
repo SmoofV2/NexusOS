@@ -28,6 +28,7 @@ export type CounterSyncState = {
   sourceOfTruth: string;
   transport: string;
   status: string;
+  verified: boolean;
   externalCount: number | null;
   externalCreatedAt: string | null;
   lastAttemptAt: string | null;
@@ -58,6 +59,7 @@ type EventRow = {
 };
 
 type SyncStateRow = {
+  external_id: string | null;
   source_of_truth: string;
   transport: string;
   external_count: number | null;
@@ -167,7 +169,7 @@ export async function getPfandCounter(): Promise<PfandCounter> {
     .all<EventRow>();
 
   const sync = await db
-    .prepare(`SELECT source_of_truth, transport, external_count, external_created_at,
+    .prepare(`SELECT external_id, source_of_truth, transport, external_count, external_created_at,
       status, message, last_attempt_at, last_success_at
       FROM counter_sync_state WHERE counter_id = ?`)
     .bind("pfand")
@@ -196,6 +198,7 @@ export async function getPfandCounter(): Promise<PfandCounter> {
       sourceOfTruth: sync.source_of_truth,
       transport: sync.transport,
       status: sync.status,
+      verified: sync.status === "Synchron" && sync.external_count === counter.current_count && Boolean(sync.last_success_at),
       externalCount: sync.external_count,
       externalCreatedAt: sync.external_created_at,
       lastAttemptAt: sync.last_attempt_at,
@@ -205,6 +208,7 @@ export async function getPfandCounter(): Promise<PfandCounter> {
       sourceOfTruth: "Data Jar",
       transport: "Notion Pfand Log",
       status: "Wartet",
+      verified: false,
       externalCount: null,
       externalCreatedAt: null,
       lastAttemptAt: null,
@@ -218,13 +222,45 @@ export async function synchronizePfandBalance(input: {
   externalId: string;
   balance: number;
   externalCreatedAt: string;
+  action: "Added" | "Returned" | "Correction" | "Reset";
+  bottles: number;
+  externalSource: string;
 }) {
   await ensureCounterStorage();
   const db = getCounterDatabase();
   const previous = await db
-    .prepare("SELECT external_id FROM counter_sync_state WHERE counter_id = ?")
+    .prepare("SELECT external_id, external_count, external_created_at FROM counter_sync_state WHERE counter_id = ?")
     .bind("pfand")
-    .first<{ external_id: string | null }>();
+    .first<{ external_id: string | null; external_count: number | null; external_created_at: string | null }>();
+
+  const previousTime = previous?.external_created_at ? Date.parse(previous.external_created_at) : Number.NaN;
+  const incomingTime = Date.parse(input.externalCreatedAt);
+  if (Number.isFinite(previousTime) && Number.isFinite(incomingTime) && incomingTime < previousTime) {
+    return { changed: false, ignored: true, conflict: false, counter: await getPfandCounter() };
+  }
+
+  const eventSize = Number.isInteger(input.bottles) && input.bottles > 0 ? input.bottles : 1;
+  const expectedBalance = previous?.external_count === null || previous?.external_count === undefined
+    ? null
+    : input.action === "Added"
+      ? previous.external_count + eventSize
+      : input.action === "Returned"
+        ? Math.max(0, previous.external_count - eventSize)
+        : null;
+
+  if (previous?.external_id !== input.externalId && expectedBalance !== null && expectedBalance !== input.balance) {
+    await db.prepare(`INSERT INTO counter_sync_state (
+        counter_id, source_of_truth, transport, status, message, last_attempt_at, updated_at
+      ) VALUES ('pfand', 'Data Jar', 'Notion Pfand Log', 'Prüfen', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      ON CONFLICT(counter_id) DO UPDATE SET
+        status = excluded.status,
+        message = excluded.message,
+        last_attempt_at = CURRENT_TIMESTAMP,
+        updated_at = CURRENT_TIMESTAMP`)
+      .bind(`Widersprüchlicher ${input.action}-Stand wurde nicht übernommen (${input.balance} statt ${expectedBalance}).`)
+      .run();
+    return { changed: false, ignored: false, conflict: true, counter: await getPfandCounter() };
+  }
 
   let changed = false;
   if (previous?.external_id !== input.externalId) {
@@ -266,11 +302,13 @@ export async function synchronizePfandBalance(input: {
       input.externalId,
       input.balance,
       input.externalCreatedAt,
-      changed ? "NEXUS wurde auf den Data-Jar-Stand abgeglichen." : "Data Jar und NEXUS stimmen überein.",
+      changed
+        ? `NEXUS wurde auf ${input.balance} Flaschen aus Data Jar abgeglichen.`
+        : `${input.balance} Flaschen wurden über ${input.externalSource || "Notion"} bestätigt.`,
     )
     .run();
 
-  return { changed, counter: await getPfandCounter() };
+  return { changed, ignored: false, conflict: false, counter: await getPfandCounter() };
 }
 
 export async function recordPfandSyncFailure(message: string) {

@@ -13,6 +13,7 @@ import {
   History,
   LayoutDashboard,
   Mic2,
+  RefreshCw,
   Search,
   ShieldCheck,
   Smartphone,
@@ -36,6 +37,17 @@ const changes: Array<{
   details: string[];
   icon: typeof Sparkles;
 }> = [
+  {
+    id: "v19-data-jar-sync",
+    version: "V19",
+    date: "09. Aug. 2026",
+    title: "Bestätigte Data-Jar-Synchronisierung",
+    type: "Integration",
+    area: "Counter, Siri & Datenqualität",
+    summary: "Der Pfand-Kurzbefehl liest den gespeicherten Data-Jar-Stand nach dem Schreiben erneut und NEXUS schützt sich vor widersprüchlichen Ereignissen.",
+    details: ["Read-after-write im Kurzbefehl „Pfand dazu“", "Verifizierter Übergangsstand mit 23 Flaschen", "Plausibilitätsprüfung gegen verspätete oder veraltete Pfand-Log-Einträge"],
+    icon: RefreshCw,
+  },
   {
     id: "v18-data-import",
     version: "V18",
@@ -187,7 +199,7 @@ export function ChangelogCenter() {
         <nav className="system-submenu" aria-label="System-Untermenü"><a href="/systems"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a href="/automations"><Workflow size={15} />Automationen</a><a href="/import"><FileUp size={15} />Datenimport</a><a className="active" href="/changelog" aria-current="page"><History size={15} />Changelog</a></nav>
 
         <section className="module-stat-strip">
-          <article className="stat-accent"><span><Command size={17} /></span><div><small>Aktueller Stand</small><strong>V18</strong><p>Privat veröffentlicht</p></div></article>
+          <article className="stat-accent"><span><Command size={17} /></span><div><small>Aktueller Stand</small><strong>V19</strong><p>Privat veröffentlicht</p></div></article>
           <article><span><Sparkles size={17} /></span><div><small>Dokumentiert</small><strong>{changes.length}</strong><p>Wichtige Ausbauschritte</p></div></article>
           <article><span><CheckCircle2 size={17} /></span><div><small>Heute</small><strong>{changes.length}</strong><p>Aufbauphase des Systems</p></div></article>
           <article className="stat-green"><span><ShieldCheck size={17} /></span><div><small>Status</small><strong>Stabil</strong><p>Alle Kernseiten verfügbar</p></div></article>

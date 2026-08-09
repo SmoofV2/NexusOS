@@ -73,6 +73,7 @@ type PfandCounter = {
     sourceOfTruth: string;
     transport: string;
     status: string;
+    verified: boolean;
     externalCount: number | null;
     externalCreatedAt: string | null;
     lastAttemptAt: string | null;
@@ -345,7 +346,7 @@ export default function HomePage() {
       const data = (await response.json()) as { counter?: PfandCounter; error?: string };
       if (!response.ok || !data.counter) throw new Error(data.error || "Abgleich fehlgeschlagen");
       setCounter(data.counter);
-      setNotice(data.counter.sync.status === "Synchron" ? "Data Jar und NEXUS sind synchron." : data.counter.sync.message);
+      setNotice(data.counter.sync.verified ? `Verbindung bestätigt: ${data.counter.currentCount} Flaschen in Data Jar und NEXUS.` : data.counter.sync.message);
       window.setTimeout(() => setNotice(""), 2600);
     } catch (error) {
       setCounterError(error instanceof Error ? error.message : "Abgleich fehlgeschlagen");
@@ -544,7 +545,7 @@ export default function HomePage() {
                     <a className="add-button" href="shortcuts://run-shortcut?name=Pfand%20dazu"><Mic2 size={18} />Pfand dazu</a>
                   </div>
                   {counterError && <p className="counter-error">{counterError}</p>}
-                  <div className="source-truth"><Cloud size={15} /><span><strong>Data Jar · {counter?.sync.status ?? "Wartet"}</strong><small>{counter?.sync.lastSuccessAt ? `Zuletzt ${eventTime(counter.sync.lastSuccessAt)} über Notion abgeglichen` : "Der erste automatische Abgleich wird vorbereitet"}</small></span></div>
+                  <div className="source-truth"><Cloud size={15} /><span><strong>Data Jar · {counter?.sync.verified ? "Verbunden" : counter?.sync.status ?? "Wartet"}</strong><small>{counter?.sync.verified ? `${counter.sync.externalCount} Flaschen bestätigt · zuletzt ${eventTime(counter.sync.lastSuccessAt ?? counter.updatedAt)}` : counter?.sync.message ?? "Der erste automatische Abgleich wird vorbereitet"}</small></span></div>
                 </article>
 
                 <article className="counter-history panel">

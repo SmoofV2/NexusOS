@@ -22,7 +22,10 @@ export async function GET() {
     } catch (syncError) {
       await recordPfandSyncFailure(errorMessage(syncError));
     }
-    return Response.json({ counter: await getPfandCounter() });
+    return Response.json(
+      { counter: await getPfandCounter() },
+      { headers: { "Cache-Control": "no-store, max-age=0" } },
+    );
   } catch (error) {
     return Response.json({ error: errorMessage(error) }, { status: 500 });
   }

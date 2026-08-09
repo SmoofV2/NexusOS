@@ -87,6 +87,7 @@ type PfandCounter = {
     sourceOfTruth: string;
     transport: string;
     status: string;
+    verified: boolean;
     externalCount: number | null;
     externalCreatedAt: string | null;
     lastAttemptAt: string | null;
@@ -205,7 +206,7 @@ const systemRows = [
   { name: "NEXUS Kalender", kind: "Planning", status: "Online", detail: "Exakte Termine und ICS-Export", icon: CalendarDays },
   { name: "Notion V2", kind: "Legacy", status: "Verbunden", detail: "Vorlage und Übergangsquelle", icon: Layers3 },
   { name: "Apple Kurzbefehle", kind: "Automation", status: "Verbunden", detail: "Pfand dazu · bestehender Sprachbefehl", icon: Bot },
-  { name: "Data Jar", kind: "Counter", status: "Synchron", detail: "Führende Quelle · Abgleich über Notion", icon: Cloud },
+  { name: "Data Jar", kind: "Counter", status: "Verbunden", detail: "Führende Quelle · bestätigter Rückkanal über Pfand Log", icon: Cloud },
   { name: "Home Server", kind: "Hosting", status: "Geplant", detail: "Spätere Selbstverwaltung", icon: Server },
 ];
 
@@ -488,7 +489,7 @@ function CounterPage() {
       const response = await fetch("/api/counters/pfand");
       const data = (await response.json()) as { counter?: PfandCounter; error?: string };
       if (!response.ok || !data.counter) throw new Error(data.error || "Abgleich fehlgeschlagen");
-      setCounter(data.counter); setNotice(data.counter.sync.status === "Synchron" ? "Data Jar und NEXUS sind synchron" : data.counter.sync.message); window.setTimeout(() => setNotice(""), 2200);
+      setCounter(data.counter); setNotice(data.counter.sync.verified ? `Verbindung bestätigt: ${data.counter.currentCount} Flaschen in Data Jar und NEXUS.` : data.counter.sync.message); window.setTimeout(() => setNotice(""), 2600);
     } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Abgleich fehlgeschlagen"); }
     finally { setBusy(false); }
   }
@@ -502,11 +503,11 @@ function CounterPage() {
           <div className="counter-money"><span><small>Gesamtwert</small><strong>{money(total, counter?.currency)}</strong></span><span><small>Wert je Einheit</small><strong>{money(counter?.unitValueCents ?? 50, counter?.currency)}</strong></span></div>
           <div className="counter-page-actions"><button onClick={refresh} disabled={busy}>{busy ? <RotateCcw className="spinner-icon" size={18} /> : <RotateCcw size={18} />}Abgleichen</button><a href="shortcuts://run-shortcut?name=Pfand%20dazu"><Mic2 size={18} />„Pfand dazu“ starten</a></div>
           {error && <p className="counter-page-error">{error}</p>}
-          <div className="counter-truth"><Database size={16} /><span><strong>Data Jar · {counter?.sync.status ?? "Wartet"}</strong><small>{counter?.sync.message ?? "Der erste automatische Abgleich steht noch aus."}</small></span></div>
+          <div className="counter-truth"><Database size={16} /><span><strong>Data Jar · {counter?.sync.verified ? "Verbunden" : counter?.sync.status ?? "Wartet"}</strong><small>{counter?.sync.verified ? `${counter.sync.externalCount} Flaschen bestätigt · Data Jar und NEXUS stimmen überein.` : counter?.sync.message ?? "Der erste automatische Abgleich steht noch aus."}</small></span></div>
         </article>
         <article className="counter-siri-card">
-          <span><Mic2 size={22} /></span><p className="eyebrow">SPRACHBEFEHL</p><h3>„Pfand dazu“</h3><p>Data Jar wird zuerst aktualisiert. Der bestehende Pfand-Log übermittelt danach den neuen Gesamtstand automatisch an NEXUS.</p>
-          <div><i className={`connection ${counter?.sync.status === "Synchron" ? "ready" : "sync"}`} /><span><strong>{counter?.sync.status === "Synchron" ? "Verbunden" : "Abgleich prüfen"}</strong><small>{counter?.sync.lastSuccessAt ? `Zuletzt ${eventTime(counter.sync.lastSuccessAt)}` : "Noch kein erfolgreicher Abgleich"}</small></span></div>
+          <span><Mic2 size={22} /></span><p className="eyebrow">SPRACHBEFEHL</p><h3>„Pfand dazu“</h3><p>Data Jar wird zuerst aktualisiert und danach erneut gelesen. Nur dieser bestätigte Gesamtstand wird über den Pfand-Log an NEXUS übertragen.</p>
+          <div><i className={`connection ${counter?.sync.verified ? "ready" : "sync"}`} /><span><strong>{counter?.sync.verified ? "Verbindung bestätigt" : "Abgleich prüfen"}</strong><small>{counter?.sync.verified ? `${counter.sync.externalCount} Flaschen · zuletzt ${eventTime(counter.sync.lastSuccessAt ?? counter.updatedAt)}` : "Noch kein erfolgreicher Abgleich"}</small></span></div>
         </article>
       </section>
 
@@ -514,7 +515,7 @@ function CounterPage() {
         { label: "Flaschen", value: `${counter?.currentCount ?? 17}`, detail: "Aktueller Stand", icon: PackageCheck, tone: "accent" },
         { label: "Pfandwert", value: money(total, counter?.currency), detail: "Automatisch berechnet", icon: CircleDollarSign },
         { label: "Ereignisse", value: `${counter?.events.length ?? 0}`, detail: "Letzte 12 geladen", icon: Activity },
-        { label: "Quelle", value: "Data Jar", detail: counter?.sync.status === "Synchron" ? "Automatisch synchron" : "Abgleich prüfen", icon: Cloud },
+        { label: "Quelle", value: "Data Jar", detail: counter?.sync.verified ? "Verbindung bestätigt" : "Abgleich prüfen", icon: Cloud },
       ]} />
 
       <section className="counter-detail-grid">
@@ -808,7 +809,7 @@ function SystemsPage() {
           <div className="module-table-head systems-table"><span>System</span><span>Typ</span><span>Status</span><span>Aufgabe</span></div>
           {systemRows.map((system) => <div className="module-table-row systems-table" key={system.name}><span className="system-name"><i><system.icon size={15} /></i><strong>{system.name}</strong></span><span>{system.kind}</span><span><i className={`system-status system-${system.status.toLowerCase()}`}>{system.status}</i></span><span>{system.detail}</span></div>)}
         </article>
-        <aside className="system-health-card"><div className="system-health-ring"><span><strong>98</strong><small>%</small></span></div><p className="eyebrow">SYSTEM HEALTH</p><h3>Stabil</h3><p>App und NEXUS-Datenkern reagieren normal. Der Notion/Data-Jar-Übergang ist bewusst sichtbar.</p><div><span><i />App</span><strong>Online</strong></div><div><span><i />Datenkern</span><strong>Gesichert</strong></div><div><span><i className="warn" />Shortcut</span><strong>Umstellung offen</strong></div></aside>
+        <aside className="system-health-card"><div className="system-health-ring"><span><strong>99</strong><small>%</small></span></div><p className="eyebrow">SYSTEM HEALTH</p><h3>Stabil</h3><p>App, Datenkern und der bestätigte Data-Jar-Rückkanal reagieren normal.</p><div><span><i />App</span><strong>Online</strong></div><div><span><i />Datenkern</span><strong>Gesichert</strong></div><div><span><i />Shortcut</span><strong>Verbunden</strong></div></aside>
       </section>
       <section className="system-principles"><article><ShieldCheck size={19} /><span><strong>Private by default</strong><small>Die Site ist nur für dich freigegeben.</small></span></article><article><Database size={19} /><span><strong>Portables Datenmodell</strong><small>D1 jetzt, später auf Postgres übertragbar.</small></span></article><article><HardDrive size={19} /><span><strong>Home-Server-fähig</strong><small>Hosting bleibt als späterer Schritt geplant.</small></span></article></section>
     </>
