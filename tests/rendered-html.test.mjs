@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 async function render(path = "/") {
@@ -34,6 +35,10 @@ test("server-renders the NEXUS dashboard shell", async () => {
   assert.match(html, /COUNTER CENTER/);
   assert.match(html, /Pfand dazu/);
   assert.match(html, /17/);
+  assert.match(html, /Mobile NEXUS Übersicht/);
+  assert.match(html, /manifest\.webmanifest/);
+  assert.match(html, /apple-touch-icon\.png/);
+  assert.match(html, /viewport-fit=cover/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 
@@ -90,8 +95,8 @@ test("server-renders a project detail workspace shell", async () => {
 test("mobile navigation marks only the current workspace destination", async () => {
   const response = await render("/tasks");
   const html = await response.text();
-  assert.match(html, /<a class="active" href="\/tasks">/i);
-  assert.doesNotMatch(html, /<a class="active" href="\/counter">/i);
+  assert.match(html, /<a class="active" href="\/tasks"[^>]*>/i);
+  assert.doesNotMatch(html, /<a class="active" href="\/counter"[^>]*>/i);
 });
 
 test("review workspace renders the persistent control center shell", async () => {
@@ -101,4 +106,13 @@ test("review workspace renders the persistent control center shell", async () =>
   assert.match(html, /Review-Zentrale wird vorbereitet/);
   assert.match(html, /Erfassen/);
   assert.match(html, /REVIEW HUB/);
+});
+
+test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
+  const manifestUrl = new URL("../public/manifest.webmanifest", import.meta.url);
+  const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
+  assert.equal(manifest.name, "NEXUS OS");
+  assert.equal(manifest.display, "standalone");
+  assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512"]);
+  assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url), ["/tasks", "/counter", "/review"]);
 });

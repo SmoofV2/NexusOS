@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @next/next/no-html-link-for-pages -- NEXUS uses reliable full-document navigation across its multi-page workspaces. */
+
 import {
   Archive,
   Bell,
@@ -362,7 +364,7 @@ export default function HomePage() {
 
       <section className="workspace">
         <header className="topbar">
-          <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen">
+          <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen" aria-expanded={mobileMenu}>
             <Menu size={20} />
           </button>
           <div className="search-box">
@@ -386,7 +388,7 @@ export default function HomePage() {
           </div>
         </header>
 
-        <div className="page-grid">
+        <div className="page-grid dashboard-page-grid">
           <div className="main-column">
             <section className="hero" id="overview">
               <div>
@@ -397,6 +399,32 @@ export default function HomePage() {
               <button className="primary-button" onClick={() => setCaptureOpen(true)}>
                 <Plus size={17} /> Schnell erfassen
               </button>
+            </section>
+
+            <section className="mobile-command-center" aria-label="Mobile NEXUS Übersicht">
+              <article className="mobile-focus-card">
+                <div className="mobile-card-heading"><span><Target size={18} /></span><div><p className="eyebrow">JETZT</p><h2>Dein nächster Schritt</h2></div><a href="/tasks" aria-label="Alle Aufgaben öffnen"><ChevronRight size={18} /></a></div>
+                {dashboardTasks[0] ? <div className="mobile-focus-task"><strong>{dashboardTasks[0].title}</strong><span>{dashboardTasks[0].project} · {dashboardTasks[0].due}</span></div> : <div className="mobile-focus-task"><strong>Heute ist alles erledigt.</strong><span>Nutze den freien Fokus bewusst.</span></div>}
+              </article>
+
+              <div className="mobile-glance-grid">
+                <a href="/projects"><span><FolderKanban size={17} /></span><small>Projekte</small><strong>{dashboardProjects.filter((project) => project.status === "Aktiv").length}</strong><em>aktiv</em></a>
+                <a href="/counter"><span><PackageCheck size={17} /></span><small>Pfand</small><strong>{counter?.currentCount ?? 17}</strong><em>{money(totalValue, counter?.currency)}</em></a>
+                <a href="/review"><span><TimerReset size={17} /></span><small>Review</small><strong>{dashboardReview ? `${Math.round((dashboardReview.completedSteps.length / 5) * 100)}%` : "0%"}</strong><em>{dashboardReview?.status ?? "Starten"}</em></a>
+              </div>
+
+              <a className="mobile-week-card" href="/review">
+                <span><Sparkles size={18} /></span>
+                <div><small>WOCHENFOKUS</small><strong>{dashboardReview?.goals.find(Boolean) || "Erstes Wochenziel im Review festlegen"}</strong><em>{dashboardReview?.nextAction || "Danach den ersten konkreten Schritt bestimmen."}</em></div>
+                <ChevronRight size={17} />
+              </a>
+
+              <div className="mobile-quick-actions" aria-label="Schnellaktionen">
+                <button onClick={() => setCaptureOpen(true)}><span><Plus size={19} /></span><strong>Erfassen</strong><small>Neue Aufgabe</small></button>
+                <a href="shortcuts://run-shortcut?name=Pfand%20dazu"><span><Mic2 size={19} /></span><strong>Pfand dazu</strong><small>Siri-Kurzbefehl</small></a>
+                <a href="/review"><span><TimerReset size={19} /></span><strong>Review</strong><small>Woche klären</small></a>
+                <a href="/projects"><span><FolderKanban size={19} /></span><strong>Projekte</strong><small>Weiterarbeiten</small></a>
+              </div>
             </section>
 
             <section className="kpi-grid" aria-label="Kennzahlen">

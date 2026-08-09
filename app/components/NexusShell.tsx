@@ -139,7 +139,7 @@ export function NexusShell({
 
       <section className="workspace">
         <header className="topbar">
-          <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen">
+          <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen" aria-expanded={mobileMenu}>
             <Menu size={20} />
           </button>
           <div className="search-box">
@@ -166,11 +166,11 @@ export function NexusShell({
         {children}
 
         <nav className="mobile-nav section-mobile-nav" aria-label="Mobile Navigation">
-          <a className={active === "overview" ? "active" : ""} href="/"><Home size={19} /><span>Home</span></a>
-          <a className={active === "tasks" ? "active" : ""} href="/tasks"><ListTodo size={19} /><span>Aufgaben</span></a>
+          <a className={active === "overview" ? "active" : ""} href="/" aria-current={active === "overview" ? "page" : undefined}><Home size={19} /><span>Home</span></a>
+          <a className={active === "tasks" ? "active" : ""} href="/tasks" aria-current={active === "tasks" ? "page" : undefined}><ListTodo size={19} /><span>Aufgaben</span></a>
           <button className="capture-nav" onClick={() => { setCaptureType("task"); setCaptureOpen(true); }}><Plus size={19} /><span>Erfassen</span></button>
-          <a className={active === "counter" ? "active" : ""} href="/counter"><Gauge size={19} /><span>Counter</span></a>
-          <button onClick={() => setMobileMenu(true)}><Menu size={19} /><span>Mehr</span></button>
+          <a className={active === "counter" ? "active" : ""} href="/counter" aria-current={active === "counter" ? "page" : undefined}><Gauge size={19} /><span>Counter</span></a>
+          <button className={!['overview', 'tasks', 'counter'].includes(active) ? "active" : ""} onClick={() => setMobileMenu(true)} aria-expanded={mobileMenu}><Menu size={19} /><span>Mehr</span></button>
         </nav>
       </section>
 
