@@ -116,3 +116,13 @@ test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
   assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512"]);
   assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url), ["/tasks", "/counter", "/review"]);
 });
+
+test("global command center is available across the dashboard and workspaces", async () => {
+  for (const path of ["/", "/projects", "/review", "/settings"]) {
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.match(html, /NEXUS Suche und Command Center öffnen/i, path);
+    assert.match(html, /In NEXUS suchen|NEXUS durchsuchen/i, path);
+  }
+});

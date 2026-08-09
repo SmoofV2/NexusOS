@@ -25,7 +25,6 @@ import {
   PackageCheck,
   Plus,
   RotateCcw,
-  Search,
   Server,
   Settings,
   Sparkles,
@@ -34,8 +33,9 @@ import {
   WalletCards,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CaptureCenter } from "./components/CaptureCenter";
+import { useEffect, useMemo, useState } from "react";
+import { CaptureCenter, type CaptureType } from "./components/CaptureCenter";
+import { GlobalCommandCenter } from "./components/GlobalCommandCenter";
 
 type Theme = "violet" | "blue" | "green";
 
@@ -195,6 +195,7 @@ export default function HomePage() {
   const [counterBusy, setCounterBusy] = useState(false);
   const [counterError, setCounterError] = useState("");
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureType, setCaptureType] = useState<CaptureType>("task");
   const [notice, setNotice] = useState("");
   const [greeting, setGreeting] = useState("Guten Tag");
   const [weekday, setWeekday] = useState("Heute");
@@ -202,7 +203,6 @@ export default function HomePage() {
   const [dashboardTasks, setDashboardTasks] = useState(focusTasks);
   const [dashboardKnowledge, setDashboardKnowledge] = useState(recentKnowledge);
   const [dashboardReview, setDashboardReview] = useState<ReviewSummary | null>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -218,17 +218,6 @@ export default function HomePage() {
     updateClockCopy();
     const timer = window.setInterval(updateClockCopy, 60_000);
     return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    const focusSearch = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", focusSearch);
-    return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
   useEffect(() => {
@@ -312,6 +301,11 @@ export default function HomePage() {
     window.location.assign(target);
   }
 
+  function openCapture(type: CaptureType = "task") {
+    setCaptureType(type);
+    setCaptureOpen(true);
+  }
+
   async function refreshCounter() {
     if (counterBusy) return;
     setCounterBusy(true);
@@ -367,11 +361,7 @@ export default function HomePage() {
           <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen" aria-expanded={mobileMenu}>
             <Menu size={20} />
           </button>
-          <div className="search-box">
-            <Search size={17} />
-            <input ref={searchRef} aria-label="NEXUS durchsuchen" placeholder="NEXUS durchsuchen …" />
-            <kbd>⌘ K</kbd>
-          </div>
+          <GlobalCommandCenter onCapture={openCapture} placeholder="NEXUS durchsuchen …" />
           <div className="top-actions">
             <div className="theme-switcher" aria-label="Farbschema wählen">
               {(["violet", "blue", "green"] as Theme[]).map((color) => (
@@ -396,7 +386,7 @@ export default function HomePage() {
                 <h1>{greeting}, Marco.</h1>
                 <p>Alles Wichtige an einem Ort — ruhig, klar und handlungsbereit.</p>
               </div>
-              <button className="primary-button" onClick={() => setCaptureOpen(true)}>
+              <button className="primary-button" onClick={() => openCapture("task")}>
                 <Plus size={17} /> Schnell erfassen
               </button>
             </section>
@@ -420,7 +410,7 @@ export default function HomePage() {
               </a>
 
               <div className="mobile-quick-actions" aria-label="Schnellaktionen">
-                <button onClick={() => setCaptureOpen(true)}><span><Plus size={19} /></span><strong>Erfassen</strong><small>Neue Aufgabe</small></button>
+                <button onClick={() => openCapture("task")}><span><Plus size={19} /></span><strong>Erfassen</strong><small>Neue Aufgabe</small></button>
                 <a href="shortcuts://run-shortcut?name=Pfand%20dazu"><span><Mic2 size={19} /></span><strong>Pfand dazu</strong><small>Siri-Kurzbefehl</small></a>
                 <a href="/review"><span><TimerReset size={19} /></span><strong>Review</strong><small>Woche klären</small></a>
                 <a href="/projects"><span><FolderKanban size={19} /></span><strong>Projekte</strong><small>Weiterarbeiten</small></a>
@@ -597,7 +587,7 @@ export default function HomePage() {
             <button
               key={item.label}
               className={item.label === "Erfassen" ? "capture-nav" : item.target === "/" ? "active" : ""}
-              onClick={() => item.target === "capture" ? setCaptureOpen(true) : item.target === "menu" ? setMobileMenu(true) : navigate(item.label, item.target)}
+              onClick={() => item.target === "capture" ? openCapture("task") : item.target === "menu" ? setMobileMenu(true) : navigate(item.label, item.target)}
             >
               <item.icon size={19} /><span>{item.label}</span>
             </button>
@@ -605,7 +595,7 @@ export default function HomePage() {
         </nav>
       </section>
 
-      <CaptureCenter key={`dashboard-${captureOpen}`} open={captureOpen} onClose={() => setCaptureOpen(false)} />
+      <CaptureCenter key={`dashboard-${captureType}-${captureOpen}`} open={captureOpen} initialType={captureType} onClose={() => setCaptureOpen(false)} />
 
       {notice && <div className="toast"><Check size={16} />{notice}</div>}
     </main>

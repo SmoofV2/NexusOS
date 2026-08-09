@@ -14,18 +14,18 @@ import {
   ListTodo,
   Menu,
   Plus,
-  Search,
   Settings,
   TimerReset,
   WalletCards,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CaptureCenter,
   type CaptureType,
   NEXUS_CAPTURE_EVENT,
 } from "./CaptureCenter";
+import { GlobalCommandCenter } from "./GlobalCommandCenter";
 
 export type SectionId =
   | "overview"
@@ -74,23 +74,11 @@ export function NexusShell({
   const [mobileMenu, setMobileMenu] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureType, setCaptureType] = useState<CaptureType>("task");
-  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem("nexus-theme", theme);
   }, [theme]);
-
-  useEffect(() => {
-    function handleShortcut(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
 
   useEffect(() => {
     function openCapture(event: Event) {
@@ -142,11 +130,9 @@ export function NexusShell({
           <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen" aria-expanded={mobileMenu}>
             <Menu size={20} />
           </button>
-          <div className="search-box">
-            <Search size={17} />
-            <input ref={searchRef} aria-label="NEXUS durchsuchen" placeholder="In NEXUS suchen …" />
-            <kbd>⌘ K</kbd>
-          </div>
+          <GlobalCommandCenter
+            onCapture={(type) => { setCaptureType(type); setCaptureOpen(true); }}
+          />
           <div className="top-actions">
             <div className="theme-switcher" aria-label="Farbschema wählen">
               {(["violet", "blue", "green"] as Theme[]).map((color) => (
