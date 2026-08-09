@@ -200,6 +200,7 @@ const pageConfig = {
 const systemRows = [
   { name: "NEXUS Web App", kind: "Core", status: "Online", detail: "Private Site · V3", icon: Zap },
   { name: "NEXUS D1", kind: "Database", status: "Online", detail: "Projekte, Aufgaben, Wissen & Counter", icon: Database },
+  { name: "Automation Center", kind: "Workflow", status: "Online", detail: "Regeln, Testläufe und Ereignisse", icon: Bot },
   { name: "Notion V2", kind: "Legacy", status: "Verbunden", detail: "Vorlage und Übergangsquelle", icon: Layers3 },
   { name: "Apple Kurzbefehle", kind: "Automation", status: "Verbunden", detail: "Pfand dazu · bestehender Sprachbefehl", icon: Bot },
   { name: "Data Jar", kind: "Counter", status: "Synchron", detail: "Führende Quelle · Abgleich über Notion", icon: Cloud },
@@ -792,10 +793,10 @@ function SystemsPage() {
   return (
     <>
       <PageIntro section="systems" />
-      <nav className="system-submenu" aria-label="System-Untermenü"><a className="active" href="/systems" aria-current="page"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a href="/changelog"><History size={15} />Changelog</a></nav>
+      <nav className="system-submenu" aria-label="System-Untermenü"><a className="active" href="/systems" aria-current="page"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a href="/automations"><Bot size={15} />Automationen</a><a href="/changelog"><History size={15} />Changelog</a></nav>
       <StatStrip items={[
         { label: "Gesundheit", value: "98%", detail: "Alle Kerndienste stabil", icon: Activity, tone: "green" },
-        { label: "Dauerhaft", value: "4", detail: "Projekte, Tasks, Wissen, Counter", icon: Database },
+        { label: "Dauerhaft", value: "5", detail: "Inklusive Automationsdaten", icon: Database },
         { label: "Übergang", value: "3", detail: "Notion, Shortcuts und Data Jar", icon: RotateCcw, tone: "accent" },
         { label: "Geplant", value: "1", detail: "Home Server", icon: Server },
       ]} />
@@ -829,7 +830,7 @@ function SettingsPage() {
   );
 }
 
-export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "today" | "notifications" | "changelog" | "backups"> }) {
+export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "today" | "notifications" | "automations" | "changelog" | "backups"> }) {
   return (
     <NexusShell active={section}>
       <div className="module-page">

@@ -164,3 +164,43 @@ export const backups = sqliteTable(
   },
   (table) => [index("idx_backups_created").on(table.createdAt)],
 );
+
+export const automationRules = sqliteTable(
+  "automation_rules",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    triggerKey: text("trigger_key").notNull(),
+    triggerLabel: text("trigger_label").notNull(),
+    actionKey: text("action_key").notNull(),
+    actionLabel: text("action_label").notNull(),
+    source: text("source").notNull().default("NEXUS"),
+    mode: text("mode").notNull().default("Vorbereitet"),
+    description: text("description").notNull().default(""),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+    runCount: integer("run_count").notNull().default(0),
+    lastRunAt: text("last_run_at"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    index("idx_automation_rules_enabled_updated").on(table.enabled, table.updatedAt),
+  ],
+);
+
+export const automationEvents = sqliteTable(
+  "automation_events",
+  {
+    id: text("id").primaryKey(),
+    ruleId: text("rule_id").references(() => automationRules.id),
+    status: text("status").notNull().default("Hinweis"),
+    title: text("title").notNull(),
+    detail: text("detail").notNull().default(""),
+    source: text("source").notNull().default("NEXUS"),
+    occurredAt: text("occurred_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    index("idx_automation_events_time").on(table.occurredAt),
+    index("idx_automation_events_rule_time").on(table.ruleId, table.occurredAt),
+  ],
+);

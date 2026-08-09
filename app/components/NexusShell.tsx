@@ -19,6 +19,7 @@ import {
   Settings,
   TimerReset,
   WalletCards,
+  Workflow,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -40,6 +41,7 @@ export type SectionId =
   | "review"
   | "systems"
   | "notifications"
+  | "automations"
   | "changelog"
   | "backups"
   | "settings";
@@ -63,6 +65,7 @@ const navigation = [
   { id: "review", label: "Review", href: "/review", icon: TimerReset },
   { id: "systems", label: "Systeme", href: "/systems", icon: Boxes },
   { id: "notifications", label: "Mitteilungen", href: "/notifications", icon: Bell, nested: true },
+  { id: "automations", label: "Automationen", href: "/automations", icon: Workflow, nested: true },
   { id: "changelog", label: "Changelog", href: "/changelog", icon: History, nested: true },
   { id: "backups", label: "Backups", href: "/backups", icon: Archive },
 ] as const;

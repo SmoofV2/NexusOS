@@ -53,6 +53,7 @@ test("server-renders every NEXUS workspace page", async () => {
     ["/review", "Review | NEXUS OS", "REVIEW HUB"],
     ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
     ["/notifications", "Mitteilungen | NEXUS OS", "NOTIFICATION CENTER"],
+    ["/automations", "Automationen | NEXUS OS", "AUTOMATION CENTER"],
     ["/changelog", "Changelog | NEXUS OS", "ACTIVITY LOG"],
     ["/backups", "Backups | NEXUS OS", "BACKUP CENTER"],
     ["/settings", "Einstellungen | NEXUS OS", "NEXUS CONTROL"],
@@ -81,6 +82,7 @@ test("workspace navigation uses reliable document links", async () => {
     "/review",
     "/systems",
     "/notifications",
+    "/automations",
     "/changelog",
     "/backups",
     "/settings",
@@ -120,11 +122,11 @@ test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
   assert.equal(manifest.name, "NEXUS OS");
   assert.equal(manifest.display, "standalone");
   assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512"]);
-  assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url), ["/tasks", "/counter", "/review"]);
+  assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url), ["/tasks", "/counter", "/review", "/automations"]);
 });
 
 test("global command center is available across the dashboard and workspaces", async () => {
-  for (const path of ["/", "/today", "/projects", "/review", "/notifications", "/changelog", "/settings"]) {
+  for (const path of ["/", "/today", "/projects", "/review", "/notifications", "/automations", "/changelog", "/settings"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
     const html = await response.text();
@@ -139,8 +141,20 @@ test("changelog documents the latest NEXUS work", async () => {
   const html = await response.text();
   assert.match(html, /Globale Suche &amp; Command Center/i);
   assert.match(html, /Mitteilungszentrale/i);
+  assert.match(html, /Automations-Zentrale/i);
   assert.match(html, /Heute &amp; Woche plus Changelog/i);
   assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
+});
+
+test("automation center exposes safe persistent rule controls", async () => {
+  const response = await render("/automations");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Regeln werden geladen/i);
+  assert.match(html, /Ereignisprotokoll/i);
+  assert.match(html, /Sicherer Testmodus/i);
+  assert.match(html, /href="\/notifications"/i);
+  assert.match(html, /href="\/changelog"/i);
 });
 
 test("notification center exposes device-local controls", async () => {

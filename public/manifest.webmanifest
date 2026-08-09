@@ -39,6 +39,11 @@
       "name": "Weekly Review öffnen",
       "short_name": "Review",
       "url": "/review"
+    },
+    {
+      "name": "Automationen öffnen",
+      "short_name": "Automationen",
+      "url": "/automations"
     }
   ]
 }

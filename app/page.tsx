@@ -101,6 +101,7 @@ const navigation = [
   { label: "Review", icon: TimerReset, href: "/review" },
   { label: "Systeme", icon: Boxes, href: "/systems" },
   { label: "Mitteilungen", icon: Bell, href: "/notifications", nested: true },
+  { label: "Automationen", icon: Zap, href: "/automations", nested: true },
   { label: "Changelog", icon: History, href: "/changelog", nested: true },
   { label: "Backups", icon: Archive, href: "/backups" },
 ];

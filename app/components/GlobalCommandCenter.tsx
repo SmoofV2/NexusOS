@@ -17,6 +17,7 @@ import {
   Settings,
   Sparkles,
   TimerReset,
+  Workflow,
   X,
 } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -71,6 +72,7 @@ const sectionEntries: SearchEntry[] = [
   { id: "section-review", kind: "Bereich", title: "Weekly Review", subtitle: "Sammeln, entscheiden und planen", keywords: "review woche rhythmus", href: "/review" },
   { id: "section-systems", kind: "Bereich", title: "Systeme", subtitle: "Integrationen und Systemstatus", keywords: "system integration status", href: "/systems" },
   { id: "section-notifications", kind: "Bereich", title: "Mitteilungen", subtitle: "Aufgaben-, Review- und Systemhinweise", keywords: "benachrichtigung mitteilung hinweis alarm reminder", href: "/notifications" },
+  { id: "section-automations", kind: "Bereich", title: "Automationen", subtitle: "Regeln, Verbindungen und Ereignisse", keywords: "automation regel workflow webhook ereignis shortcut siri", href: "/automations" },
   { id: "section-changelog", kind: "Bereich", title: "Changelog", subtitle: "Tätigkeiten und NEXUS-Änderungen", keywords: "changelog aktivitäten tätigkeiten version verlauf", href: "/changelog" },
   { id: "section-backups", kind: "Bereich", title: "Backups", subtitle: "Gespeicherte Stände und Export", keywords: "backup sicherung wiederherstellung export", href: "/backups" },
   { id: "section-settings", kind: "Bereich", title: "Einstellungen", subtitle: "NEXUS anpassen und verwalten", keywords: "settings einstellungen farben", href: "/settings" },
@@ -100,6 +102,7 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   if (entry.id === "section-today") return <CalendarCheck2 size={18} />;
   if (entry.id === "section-changelog") return <History size={18} />;
   if (entry.id === "section-notifications") return <Bell size={18} />;
+  if (entry.id === "section-automations") return <Workflow size={18} />;
   if (entry.id === "section-counter") return <Gauge size={18} />;
   if (entry.id === "section-settings") return <Settings size={18} />;
   if (entry.kind === "Projekt") return <FolderKanban size={18} />;
