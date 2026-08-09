@@ -71,18 +71,19 @@ async function rows(table: string) {
 }
 
 async function buildSnapshot() {
-  const [projects, tasks, knowledgeItems, projectNotes, counters, counterEvents] = await Promise.all([
+  const [projects, tasks, knowledgeItems, projectNotes, counters, counterEvents, counterSyncState] = await Promise.all([
     rows("projects"),
     rows("tasks"),
     rows("knowledge_items"),
     rows("project_notes"),
     rows("counters"),
     rows("counter_events"),
+    rows("counter_sync_state"),
   ]);
   const snapshot = {
     format: "nexus-backup-v1",
     createdAt: new Date().toISOString(),
-    data: { projects, tasks, knowledgeItems, projectNotes, counters, counterEvents },
+    data: { projects, tasks, knowledgeItems, projectNotes, counters, counterEvents, counterSyncState },
   };
   return {
     snapshot,

@@ -44,6 +44,22 @@ export const counterEvents = sqliteTable(
   ],
 );
 
+export const counterSyncState = sqliteTable("counter_sync_state", {
+  counterId: text("counter_id")
+    .primaryKey()
+    .references(() => counters.id),
+  sourceOfTruth: text("source_of_truth").notNull().default("Data Jar"),
+  transport: text("transport").notNull().default("Notion Pfand Log"),
+  externalId: text("external_id"),
+  externalCount: integer("external_count"),
+  externalCreatedAt: text("external_created_at"),
+  status: text("status").notNull().default("Wartet"),
+  message: text("message").notNull().default("Noch kein Abgleich durchgeführt."),
+  lastAttemptAt: text("last_attempt_at"),
+  lastSuccessAt: text("last_success_at"),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
 export const projects = sqliteTable(
   "projects",
   {

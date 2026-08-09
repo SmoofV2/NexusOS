@@ -276,14 +276,14 @@ kbd { font: 10px var(--font-geist-mono), monospace; color: var(--muted-2); borde
 .counter-value { display: grid; gap: 3px; padding-left: 20px; border-left: 1px solid var(--line); }
 .counter-value strong { font-size: 21px; letter-spacing: -.04em; }
 .counter-controls { display: flex; align-items: center; gap: 7px; }
-.counter-controls button { height: 38px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(255,255,255,.035); display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.counter-controls button, .counter-controls a { height: 38px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(255,255,255,.035); display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
 .counter-controls button:first-child { width: 38px; color: var(--muted); }
 .counter-controls .add-button { padding: 0 13px; color: #fff; font-size: 10px; font-weight: 650; background: var(--accent); border-color: var(--accent); box-shadow: 0 8px 22px rgba(var(--accent-rgb), .22); }
 .counter-controls button:disabled { opacity: .45; cursor: wait; }
 .spinner { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: white; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .counter-error { grid-column: 1 / -1; margin: -6px 0 0; color: var(--danger); font-size: 9px; }
-.source-truth { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 7px; color: var(--muted-2); font-size: 8px; }
+.source-truth { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 7px; color: var(--muted-2); font-size: 8px; }.source-truth > span { display: grid; gap: 2px; }.source-truth strong { color: var(--text); font-size: 8px; }.source-truth small { color: var(--muted-2); font-size: 7px; }
 .source-truth svg { color: var(--accent); }
 .counter-history { padding: 15px; }
 .history-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }

@@ -21,6 +21,18 @@ export type PfandCounter = {
   legacyDataSourceId: string | null;
   updatedAt: string;
   events: CounterEvent[];
+  sync: CounterSyncState;
+};
+
+export type CounterSyncState = {
+  sourceOfTruth: string;
+  transport: string;
+  status: string;
+  externalCount: number | null;
+  externalCreatedAt: string | null;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  message: string;
 };
 
 type CounterRow = {
@@ -43,6 +55,17 @@ type EventRow = {
   source: string;
   note: string | null;
   occurred_at: string;
+};
+
+type SyncStateRow = {
+  source_of_truth: string;
+  transport: string;
+  external_count: number | null;
+  external_created_at: string | null;
+  status: string;
+  message: string;
+  last_attempt_at: string | null;
+  last_success_at: string | null;
 };
 
 function getCounterDatabase() {
@@ -77,6 +100,20 @@ export async function ensureCounterStorage() {
       source TEXT NOT NULL,
       note TEXT,
       occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (counter_id) REFERENCES counters(id)
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS counter_sync_state (
+      counter_id TEXT PRIMARY KEY NOT NULL,
+      source_of_truth TEXT NOT NULL DEFAULT 'Data Jar',
+      transport TEXT NOT NULL DEFAULT 'Notion Pfand Log',
+      external_id TEXT,
+      external_count INTEGER,
+      external_created_at TEXT,
+      status TEXT NOT NULL DEFAULT 'Wartet',
+      message TEXT NOT NULL DEFAULT 'Noch kein Abgleich durchgeführt.',
+      last_attempt_at TEXT,
+      last_success_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (counter_id) REFERENCES counters(id)
     )`),
     db.prepare(
@@ -129,6 +166,13 @@ export async function getPfandCounter(): Promise<PfandCounter> {
     .bind("pfand")
     .all<EventRow>();
 
+  const sync = await db
+    .prepare(`SELECT source_of_truth, transport, external_count, external_created_at,
+      status, message, last_attempt_at, last_success_at
+      FROM counter_sync_state WHERE counter_id = ?`)
+    .bind("pfand")
+    .first<SyncStateRow>();
+
   return {
     id: counter.id,
     name: counter.name,
@@ -148,7 +192,112 @@ export async function getPfandCounter(): Promise<PfandCounter> {
       note: event.note,
       occurredAt: event.occurred_at,
     })),
+    sync: sync ? {
+      sourceOfTruth: sync.source_of_truth,
+      transport: sync.transport,
+      status: sync.status,
+      externalCount: sync.external_count,
+      externalCreatedAt: sync.external_created_at,
+      lastAttemptAt: sync.last_attempt_at,
+      lastSuccessAt: sync.last_success_at,
+      message: sync.message,
+    } : {
+      sourceOfTruth: "Data Jar",
+      transport: "Notion Pfand Log",
+      status: "Wartet",
+      externalCount: null,
+      externalCreatedAt: null,
+      lastAttemptAt: null,
+      lastSuccessAt: null,
+      message: "Der erste automatische Abgleich steht noch aus.",
+    },
   };
+}
+
+export async function synchronizePfandBalance(input: {
+  externalId: string;
+  balance: number;
+  externalCreatedAt: string;
+}) {
+  await ensureCounterStorage();
+  const db = getCounterDatabase();
+  const previous = await db
+    .prepare("SELECT external_id FROM counter_sync_state WHERE counter_id = ?")
+    .bind("pfand")
+    .first<{ external_id: string | null }>();
+
+  let changed = false;
+  if (previous?.external_id !== input.externalId) {
+    const current = await db
+      .prepare("SELECT current_count FROM counters WHERE id = ?")
+      .bind("pfand")
+      .first<{ current_count: number }>();
+    if (!current) throw new Error("Der Pfand-Counter konnte nicht geladen werden.");
+    const delta = input.balance - current.current_count;
+    if (delta !== 0) {
+      const result = await addPfandEvent({
+        id: crypto.randomUUID(),
+        idempotencyKey: `notion-pfand-${input.externalId}`,
+        action: "Correction",
+        delta,
+        source: "Data Jar",
+        note: "Automatischer Abgleich über den Notion-Pfand-Log",
+      });
+      changed = result.inserted;
+    }
+  }
+
+  await db.prepare(`INSERT INTO counter_sync_state (
+      counter_id, source_of_truth, transport, external_id, external_count,
+      external_created_at, status, message, last_attempt_at, last_success_at, updated_at
+    ) VALUES ('pfand', 'Data Jar', 'Notion Pfand Log', ?, ?, ?, 'Synchron', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT(counter_id) DO UPDATE SET
+      source_of_truth = excluded.source_of_truth,
+      transport = excluded.transport,
+      external_id = excluded.external_id,
+      external_count = excluded.external_count,
+      external_created_at = excluded.external_created_at,
+      status = excluded.status,
+      message = excluded.message,
+      last_attempt_at = CURRENT_TIMESTAMP,
+      last_success_at = CURRENT_TIMESTAMP,
+      updated_at = CURRENT_TIMESTAMP`)
+    .bind(
+      input.externalId,
+      input.balance,
+      input.externalCreatedAt,
+      changed ? "NEXUS wurde auf den Data-Jar-Stand abgeglichen." : "Data Jar und NEXUS stimmen überein.",
+    )
+    .run();
+
+  return { changed, counter: await getPfandCounter() };
+}
+
+export async function recordPfandSyncFailure(message: string) {
+  await ensureCounterStorage();
+  await getCounterDatabase().prepare(`INSERT INTO counter_sync_state (
+      counter_id, source_of_truth, transport, status, message, last_attempt_at, updated_at
+    ) VALUES ('pfand', 'Data Jar', 'Notion Pfand Log', 'Prüfen', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT(counter_id) DO UPDATE SET
+      status = excluded.status,
+      message = excluded.message,
+      last_attempt_at = CURRENT_TIMESTAMP,
+      updated_at = CURRENT_TIMESTAMP`)
+    .bind(message.slice(0, 240))
+    .run();
+}
+
+export async function markPfandSyncPending() {
+  await ensureCounterStorage();
+  await getCounterDatabase().prepare(`INSERT INTO counter_sync_state (
+      counter_id, source_of_truth, transport, status, message, last_attempt_at, updated_at
+    ) VALUES ('pfand', 'Data Jar', 'Notion Pfand Log', 'Ausstehend', 'Änderung wartet auf den nächsten Data-Jar-Abgleich.', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT(counter_id) DO UPDATE SET
+      status = excluded.status,
+      message = excluded.message,
+      last_attempt_at = CURRENT_TIMESTAMP,
+      updated_at = CURRENT_TIMESTAMP`)
+    .run();
 }
 
 export async function addPfandEvent(input: {

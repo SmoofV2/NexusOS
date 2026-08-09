@@ -36,7 +36,6 @@ import {
   ListTodo,
   LockKeyhole,
   Mic2,
-  Minus,
   MoreHorizontal,
   PackageCheck,
   Plus,
@@ -80,6 +79,16 @@ type PfandCounter = {
   legacyDataSourceId: string | null;
   updatedAt: string;
   events: CounterEvent[];
+  sync: {
+    sourceOfTruth: string;
+    transport: string;
+    status: string;
+    externalCount: number | null;
+    externalCreatedAt: string | null;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    message: string;
+  };
 };
 
 type ProjectRecord = {
@@ -174,8 +183,8 @@ const systemRows = [
   { name: "NEXUS Web App", kind: "Core", status: "Online", detail: "Private Site · V3", icon: Zap },
   { name: "NEXUS D1", kind: "Database", status: "Online", detail: "Projekte, Aufgaben, Wissen & Counter", icon: Database },
   { name: "Notion V2", kind: "Legacy", status: "Verbunden", detail: "Vorlage und Übergangsquelle", icon: Layers3 },
-  { name: "Apple Kurzbefehle", kind: "Automation", status: "Übergang", detail: "Pfand dazu · NEXUS-Anbindung offen", icon: Bot },
-  { name: "Data Jar", kind: "Legacy", status: "Führend", detail: "Pfand-Source-of-Truth im Übergang", icon: Cloud },
+  { name: "Apple Kurzbefehle", kind: "Automation", status: "Verbunden", detail: "Pfand dazu · bestehender Sprachbefehl", icon: Bot },
+  { name: "Data Jar", kind: "Counter", status: "Synchron", detail: "Führende Quelle · Abgleich über Notion", icon: Cloud },
   { name: "Home Server", kind: "Hosting", status: "Geplant", detail: "Spätere Selbstverwaltung", icon: Server },
 ];
 
@@ -419,28 +428,33 @@ function CounterPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/counters/pfand")
-      .then(async (response) => {
+    async function load() {
+      try {
+        const response = await fetch("/api/counters/pfand");
         const data = (await response.json()) as { counter?: PfandCounter; error?: string };
         if (!response.ok || !data.counter) throw new Error(data.error || "Counter nicht verfügbar");
-        if (!cancelled) setCounter(data.counter);
-      })
-      .catch((requestError) => !cancelled && setError(requestError instanceof Error ? requestError.message : "Counter nicht verfügbar"));
-    return () => { cancelled = true; };
+        if (!cancelled) { setCounter(data.counter); setError(""); }
+      } catch (requestError) {
+        if (!cancelled) setError(requestError instanceof Error ? requestError.message : "Counter nicht verfügbar");
+      }
+    }
+    void load();
+    const handleFocus = () => { void load(); };
+    window.addEventListener("focus", handleFocus);
+    return () => { cancelled = true; window.removeEventListener("focus", handleFocus); };
   }, []);
 
   const total = useMemo(() => (counter?.currentCount ?? 17) * (counter?.unitValueCents ?? 50), [counter]);
 
-  async function change(delta: number) {
+  async function refresh() {
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/counters/pfand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: delta > 0 ? "Added" : "Removed", bottles: delta, source: "App", idempotencyKey: `nexus-counter-page-${crypto.randomUUID()}` }) });
+      const response = await fetch("/api/counters/pfand");
       const data = (await response.json()) as { counter?: PfandCounter; error?: string };
-      if (data.counter) setCounter(data.counter);
-      if (!response.ok || !data.counter) throw new Error(data.error || "Änderung fehlgeschlagen");
-      setCounter(data.counter); setNotice(delta > 0 ? "+1 Flasche gespeichert" : "−1 Flasche gespeichert"); window.setTimeout(() => setNotice(""), 2200);
-    } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Änderung fehlgeschlagen"); }
+      if (!response.ok || !data.counter) throw new Error(data.error || "Abgleich fehlgeschlagen");
+      setCounter(data.counter); setNotice(data.counter.sync.status === "Synchron" ? "Data Jar und NEXUS sind synchron" : data.counter.sync.message); window.setTimeout(() => setNotice(""), 2200);
+    } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Abgleich fehlgeschlagen"); }
     finally { setBusy(false); }
   }
 
@@ -451,13 +465,13 @@ function CounterPage() {
         <article className="counter-focus-card">
           <div className="counter-focus-top"><span className="counter-bottle-large"><i /></span><div><p>PFAND · AKTIV</p><strong>{counter?.currentCount ?? 17}</strong><span>{counter?.unitLabel ?? "Flaschen"}</span></div></div>
           <div className="counter-money"><span><small>Gesamtwert</small><strong>{money(total, counter?.currency)}</strong></span><span><small>Wert je Einheit</small><strong>{money(counter?.unitValueCents ?? 50, counter?.currency)}</strong></span></div>
-          <div className="counter-page-actions"><button onClick={() => change(-1)} disabled={!counter || counter.currentCount <= 0 || busy}><Minus size={19} />Korrigieren</button><button onClick={() => change(1)} disabled={!counter || busy}>{busy ? <RotateCcw className="spinner-icon" size={18} /> : <Plus size={19} />}Flasche hinzufügen</button></div>
+          <div className="counter-page-actions"><button onClick={refresh} disabled={busy}>{busy ? <RotateCcw className="spinner-icon" size={18} /> : <RotateCcw size={18} />}Abgleichen</button><a href="shortcuts://run-shortcut?name=Pfand%20dazu"><Mic2 size={18} />„Pfand dazu“ starten</a></div>
           {error && <p className="counter-page-error">{error}</p>}
-          <div className="counter-truth"><Database size={16} /><span><strong>Dauerhaft gespeichert</strong><small>Jede Änderung erzeugt ein eigenes Ereignis; doppelte Aufrufe werden erkannt.</small></span></div>
+          <div className="counter-truth"><Database size={16} /><span><strong>Data Jar · {counter?.sync.status ?? "Wartet"}</strong><small>{counter?.sync.message ?? "Der erste automatische Abgleich steht noch aus."}</small></span></div>
         </article>
         <article className="counter-siri-card">
-          <span><Mic2 size={22} /></span><p className="eyebrow">SPRACHBEFEHL</p><h3>„Pfand dazu“</h3><p>Dieser Name bleibt unverändert. Der vorhandene Kurzbefehl wird in der nächsten Phase auf die NEXUS-API umgestellt.</p>
-          <div><i className="connection ready" /><span><strong>API bereit</strong><small>Shortcut noch nicht umgestellt</small></span></div>
+          <span><Mic2 size={22} /></span><p className="eyebrow">SPRACHBEFEHL</p><h3>„Pfand dazu“</h3><p>Data Jar wird zuerst aktualisiert. Der bestehende Pfand-Log übermittelt danach den neuen Gesamtstand automatisch an NEXUS.</p>
+          <div><i className={`connection ${counter?.sync.status === "Synchron" ? "ready" : "sync"}`} /><span><strong>{counter?.sync.status === "Synchron" ? "Verbunden" : "Abgleich prüfen"}</strong><small>{counter?.sync.lastSuccessAt ? `Zuletzt ${eventTime(counter.sync.lastSuccessAt)}` : "Noch kein erfolgreicher Abgleich"}</small></span></div>
         </article>
       </section>
 
@@ -465,7 +479,7 @@ function CounterPage() {
         { label: "Flaschen", value: `${counter?.currentCount ?? 17}`, detail: "Aktueller Stand", icon: PackageCheck, tone: "accent" },
         { label: "Pfandwert", value: money(total, counter?.currency), detail: "Automatisch berechnet", icon: CircleDollarSign },
         { label: "Ereignisse", value: `${counter?.events.length ?? 0}`, detail: "Letzte 12 geladen", icon: Activity },
-        { label: "Quelle", value: "Data Jar", detail: "Im Übergang führend", icon: Cloud },
+        { label: "Quelle", value: "Data Jar", detail: counter?.sync.status === "Synchron" ? "Automatisch synchron" : "Abgleich prüfen", icon: Cloud },
       ]} />
 
       <section className="counter-detail-grid">
@@ -650,7 +664,7 @@ function SettingsPage() {
         <nav className="settings-nav"><strong>Einstellungen</strong><button className="active"><Sparkles size={15} />Darstellung</button><button><Database size={15} />Daten & Migration</button><button><Bot size={15} />Automationen</button><button><ShieldCheck size={15} />Sicherheit</button><button><Archive size={15} />Archiv & Backup</button></nav>
         <div className="settings-content">
           <article className="settings-card"><div><span><Sparkles size={18} /></span><p><strong>Darstellung</strong><small>Dein Farbschema wird direkt über die drei Punkte oben rechts gewählt und auf diesem Gerät gespeichert.</small></p></div><div className="settings-theme-preview"><i className="preview-violet" /><i className="preview-blue" /><i className="preview-green" /></div></article>
-          <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Projekte, Aufgaben, Wissen und Counter</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Pfand im Übergang</small></span><i className="warning">Führend</i></p><p><span><strong>Notion V2</strong><small>Vorlage für Migration</small></span><i>Verbunden</i></p></div></article>
+          <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Projekte, Aufgaben, Wissen und Counter-Verlauf</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Führender Pfandstand · automatisch über Notion abgeglichen</small></span><i>Synchron</i></p><p><span><strong>Notion V2</strong><small>Vorlage und Pfand-Synchronisationsbrücke</small></span><i>Verbunden</i></p></div></article>
           <article className="settings-card"><div><span><LockKeyhole size={18} /></span><p><strong>Privatsphäre</strong><small>NEXUS ist derzeit als private Site veröffentlicht.</small></p></div><div className="privacy-state"><ShieldCheck size={20} /><span><strong>Nur Marco</strong><small>Keine öffentliche Freigabe und keine Gruppen.</small></span></div></article>
           <article className="settings-card"><div><span><Archive size={18} /></span><p><strong>Backup & Wiederherstellung</strong><small>Vollständige Momentaufnahmen lassen sich im Backup-Center erstellen, prüfen und herunterladen.</small></p></div><a className="settings-secondary" href="/backups">Backup-Center öffnen</a></article>
         </div>

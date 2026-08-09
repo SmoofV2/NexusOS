@@ -22,6 +22,7 @@ import {
   Minus,
   PackageCheck,
   Plus,
+  RotateCcw,
   Search,
   Server,
   Settings,
@@ -63,6 +64,16 @@ type PfandCounter = {
   legacyDataSourceId: string | null;
   updatedAt: string;
   events: CounterEvent[];
+  sync: {
+    sourceOfTruth: string;
+    transport: string;
+    status: string;
+    externalCount: number | null;
+    externalCreatedAt: string | null;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    message: string;
+  };
 };
 
 const navigation = [
@@ -118,7 +129,7 @@ const recentKnowledge = [
 const integrations = [
   { name: "Notion V2", detail: "Vorlage verbunden", icon: Layers3, state: "online" },
   { name: "Apple Kurzbefehle", detail: "NEXUS-Anbindung offen", icon: Zap, state: "sync" },
-  { name: "Data Jar", detail: "Übergangsquelle", icon: Cloud, state: "sync" },
+  { name: "Data Jar", detail: "Synchronisiert über Pfand Log", icon: Cloud, state: "online" },
   { name: "Home Server", detail: "Deployment geplant", icon: Server, state: "planned" },
 ];
 
@@ -235,9 +246,12 @@ export default function HomePage() {
         }
       }
     }
-    loadCounter();
+    void loadCounter();
+    const handleFocus = () => { void loadCounter(); };
+    window.addEventListener("focus", handleFocus);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 
@@ -252,29 +266,19 @@ export default function HomePage() {
     window.location.assign(target);
   }
 
-  async function changeCounter(delta: number) {
+  async function refreshCounter() {
     if (counterBusy) return;
     setCounterBusy(true);
     setCounterError("");
     try {
-      const response = await fetch("/api/counters/pfand", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: delta > 0 ? "Added" : "Removed",
-          bottles: delta,
-          source: "App",
-          idempotencyKey: `nexus-web-${crypto.randomUUID()}`,
-        }),
-      });
+      const response = await fetch("/api/counters/pfand");
       const data = (await response.json()) as { counter?: PfandCounter; error?: string };
-      if (data.counter) setCounter(data.counter);
-      if (!response.ok || !data.counter) throw new Error(data.error || "Änderung fehlgeschlagen");
+      if (!response.ok || !data.counter) throw new Error(data.error || "Abgleich fehlgeschlagen");
       setCounter(data.counter);
-      setNotice(delta > 0 ? "Eine Flasche wurde hinzugefügt." : "Eine Flasche wurde abgezogen.");
+      setNotice(data.counter.sync.status === "Synchron" ? "Data Jar und NEXUS sind synchron." : data.counter.sync.message);
       window.setTimeout(() => setNotice(""), 2600);
     } catch (error) {
-      setCounterError(error instanceof Error ? error.message : "Änderung fehlgeschlagen");
+      setCounterError(error instanceof Error ? error.message : "Abgleich fehlgeschlagen");
     } finally {
       setCounterBusy(false);
     }
@@ -443,14 +447,11 @@ export default function HomePage() {
                     <span>{money(counter?.unitValueCents ?? 50, counter?.currency)} pro Flasche</span>
                   </div>
                   <div className="counter-controls">
-                    <button onClick={() => changeCounter(-1)} disabled={counterBusy || !counter || counter.currentCount <= 0} aria-label="Eine Flasche abziehen"><Minus size={20} /></button>
-                    <button className="add-button" onClick={() => changeCounter(1)} disabled={counterBusy || !counter}>
-                      {counterBusy ? <span className="spinner" /> : <Plus size={20} />}
-                      1 Flasche
-                    </button>
+                    <button onClick={refreshCounter} disabled={counterBusy} aria-label="Data Jar erneut abgleichen">{counterBusy ? <span className="spinner" /> : <RotateCcw size={18} />}</button>
+                    <a className="add-button" href="shortcuts://run-shortcut?name=Pfand%20dazu"><Mic2 size={18} />Pfand dazu</a>
                   </div>
                   {counterError && <p className="counter-error">{counterError}</p>}
-                  <div className="source-truth"><Cloud size={15} /><span>NEXUS speichert Wert und Verlauf dauerhaft. Data Jar bleibt während des Übergangs die führende Quelle.</span></div>
+                  <div className="source-truth"><Cloud size={15} /><span><strong>Data Jar · {counter?.sync.status ?? "Wartet"}</strong><small>{counter?.sync.lastSuccessAt ? `Zuletzt ${eventTime(counter.sync.lastSuccessAt)} über Notion abgeglichen` : "Der erste automatische Abgleich wird vorbereitet"}</small></span></div>
                 </article>
 
                 <article className="counter-history panel">

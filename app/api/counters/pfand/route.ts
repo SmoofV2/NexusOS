@@ -2,9 +2,12 @@ import {
   addPfandEvent,
   ensureCounterStorage,
   getPfandCounter,
+  markPfandSyncPending,
+  recordPfandSyncFailure,
 } from "../../../../db/counter-store";
+import { synchronizePfandFromNotion } from "../../../../db/notion-counter-sync";
 
-const allowedSources = new Set(["App", "Shortcut", "Siri", "Correction"]);
+const allowedSources = new Set(["App", "Shortcut", "Siri", "Correction", "Data Jar"]);
 const allowedActions = new Set(["Added", "Removed", "Correction"]);
 
 function errorMessage(error: unknown) {
@@ -14,6 +17,11 @@ function errorMessage(error: unknown) {
 export async function GET() {
   try {
     await ensureCounterStorage();
+    try {
+      await synchronizePfandFromNotion();
+    } catch (syncError) {
+      await recordPfandSyncFailure(errorMessage(syncError));
+    }
     return Response.json({ counter: await getPfandCounter() });
   } catch (error) {
     return Response.json({ error: errorMessage(error) }, { status: 500 });
@@ -92,7 +100,12 @@ export async function POST(request: Request) {
       );
     }
 
-    return Response.json(result, { status: result.inserted ? 201 : 200 });
+    if (source === "App" && result.inserted) await markPfandSyncPending();
+
+    return Response.json(
+      { ...result, counter: await getPfandCounter() },
+      { status: result.inserted ? 201 : 200 },
+    );
   } catch (error) {
     return Response.json({ error: errorMessage(error) }, { status: 500 });
   }
