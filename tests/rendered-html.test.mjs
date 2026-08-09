@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-async function render() {
+async function render(path = "/") {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
 
   return worker.fetch(
-    new Request("http://localhost/", {
+    new Request(`http://localhost${path}`, {
       headers: { accept: "text/html" },
     }),
     {
@@ -34,4 +34,25 @@ test("server-renders the NEXUS dashboard shell", async () => {
   assert.match(html, /Pfand dazu/);
   assert.match(html, /17/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
+});
+
+test("server-renders every NEXUS workspace page", async () => {
+  const pages = [
+    ["/projects", "Projekte | NEXUS OS", "WORK HUB"],
+    ["/tasks", "Aufgaben | NEXUS OS", "TASK HUB"],
+    ["/counter", "Counter | NEXUS OS", "COUNTER CENTER"],
+    ["/knowledge", "Wissen | NEXUS OS", "KNOWLEDGE HUB"],
+    ["/finance", "Finanzen | NEXUS OS", "FINANCE HUB"],
+    ["/review", "Review | NEXUS OS", "REVIEW HUB"],
+    ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
+    ["/settings", "Einstellungen | NEXUS OS", "NEXUS CONTROL"],
+  ];
+
+  for (const [path, title, marker] of pages) {
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.match(html, new RegExp(`<title>${title}<\\/title>`, "i"), path);
+    assert.match(html, new RegExp(marker), path);
+  }
 });

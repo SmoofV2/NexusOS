@@ -7,6 +7,9 @@ dauerhaft gespeicherten Pfand-Counter mit Ereignisverlauf.
 ## Aktueller Umfang
 
 - Dashboard für Desktop, Tablet und Smartphone
+- eigene Arbeitsseiten für Projekte, Aufgaben, Counter, Wissen, Finanzen,
+  Review, Systeme und Einstellungen
+- Notion-ähnliche Ansichten wie Board, Liste, Roadmap, Bibliothek und Review-Ablauf
 - Farbschemata Violett, Blau und Grün
 - Bereiche für Projekte, Aufgaben, Review, Wissen, Finanzen und Systeme
 - eigener Counter-Bereich mit Startstand 17 Flaschen und 0,50 PLN je Flasche

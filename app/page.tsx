@@ -60,14 +60,14 @@ type PfandCounter = {
 };
 
 const navigation = [
-  { label: "Übersicht", icon: Home, target: "overview" },
-  { label: "Projekte", icon: FolderKanban, target: "projects" },
-  { label: "Aufgaben", icon: ListTodo, target: "tasks" },
-  { label: "Counter", icon: Gauge, target: "counter" },
-  { label: "Wissen", icon: BookOpen, target: "knowledge" },
-  { label: "Finanzen", icon: WalletCards, target: "finance" },
-  { label: "Review", icon: TimerReset, target: "review" },
-  { label: "Systeme", icon: Boxes, target: "systems" },
+  { label: "Übersicht", icon: Home, href: "/" },
+  { label: "Projekte", icon: FolderKanban, href: "/projects" },
+  { label: "Aufgaben", icon: ListTodo, href: "/tasks" },
+  { label: "Counter", icon: Gauge, href: "/counter" },
+  { label: "Wissen", icon: BookOpen, href: "/knowledge" },
+  { label: "Finanzen", icon: WalletCards, href: "/finance" },
+  { label: "Review", icon: TimerReset, href: "/review" },
+  { label: "Systeme", icon: Boxes, href: "/systems" },
 ];
 
 const projects = [
@@ -187,7 +187,7 @@ export default function HomePage() {
   function navigate(label: string, target: string) {
     setActive(label);
     setMobileMenu(false);
-    document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.location.assign(target);
   }
 
   async function changeCounter(delta: number) {
@@ -220,7 +220,7 @@ export default function HomePage() {
   return (
     <main className="nexus-app">
       <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`} aria-label="Hauptnavigation">
-        <button className="brand" onClick={() => navigate("Übersicht", "overview")} aria-label="NEXUS Übersicht">
+        <button className="brand" onClick={() => navigate("Übersicht", "/")} aria-label="NEXUS Übersicht">
           <span className="brand-mark"><Command size={20} /></span>
           <span className="brand-copy"><strong>NEXUS</strong><small>OS · V3 alpha</small></span>
         </button>
@@ -230,7 +230,7 @@ export default function HomePage() {
             <button
               key={item.label}
               className={active === item.label ? "nav-item active" : "nav-item"}
-              onClick={() => navigate(item.label, item.target)}
+              onClick={() => navigate(item.label, item.href)}
             >
               <item.icon size={18} />
               <span>{item.label}</span>
@@ -243,7 +243,7 @@ export default function HomePage() {
             <span className="status-dot" />
             <span><strong>System stabil</strong><small>Alle Dienste verfügbar</small></span>
           </div>
-          <button className="nav-item"><Settings size={18} /><span>Einstellungen</span></button>
+          <button className="nav-item" onClick={() => navigate("Einstellungen", "/settings")}><Settings size={18} /><span>Einstellungen</span></button>
         </div>
       </aside>
 
@@ -314,7 +314,7 @@ export default function HomePage() {
             <section className="section-block" id="projects">
               <div className="section-heading">
                 <div><p className="eyebrow">WORK HUB</p><h2>Aktive Projekte</h2></div>
-                <button className="text-button">Alle Projekte <ChevronRight size={15} /></button>
+                <button className="text-button" onClick={() => navigate("Projekte", "/projects")}>Alle Projekte <ChevronRight size={15} /></button>
               </div>
               <div className="project-grid">
                 {projects.map((project) => (
@@ -429,7 +429,7 @@ export default function HomePage() {
               <h2>Foundation Build</h2>
               <p>Die erste unabhängige NEXUS-Version entsteht aus deiner V2-Vorlage.</p>
               <div className="focus-progress"><i /><span>32%</span></div>
-              <button><Sparkles size={16} /> Build-Plan öffnen</button>
+              <button onClick={() => navigate("Projekte", "/projects")}><Sparkles size={16} /> Build-Plan öffnen</button>
             </section>
 
             <section className="rail-card">
@@ -455,10 +455,10 @@ export default function HomePage() {
 
         <nav className="mobile-nav" aria-label="Mobile Navigation">
           {[
-            { label: "Home", icon: Home, target: "overview" },
-            { label: "Aufgaben", icon: ListTodo, target: "tasks" },
+            { label: "Home", icon: Home, target: "/" },
+            { label: "Aufgaben", icon: ListTodo, target: "/tasks" },
             { label: "Erfassen", icon: Plus, target: "capture" },
-            { label: "Counter", icon: Gauge, target: "counter" },
+            { label: "Counter", icon: Gauge, target: "/counter" },
             { label: "Mehr", icon: Menu, target: "menu" },
           ].map((item) => (
             <button
