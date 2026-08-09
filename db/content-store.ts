@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { ensureInitialBackup } from "./backup-store";
 
 export type NexusProject = {
   id: string;
@@ -37,6 +38,15 @@ export type NexusKnowledgeItem = {
   updatedAt: string;
 };
 
+export type ProjectNote = {
+  id: string;
+  projectId: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type ProjectRow = {
   id: string;
   name: string;
@@ -70,6 +80,15 @@ type KnowledgeRow = {
   area: string;
   content: string;
   pinned: number;
+  created_at: string;
+  updated_at: string;
+};
+
+type ProjectNoteRow = {
+  id: string;
+  project_id: string;
+  title: string;
+  content: string;
   created_at: string;
   updated_at: string;
 };
@@ -122,6 +141,16 @@ async function initializeContentStorage() {
     )`),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_knowledge_updated ON knowledge_items (updated_at)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_knowledge_type ON knowledge_items (type)"),
+    db.prepare(`CREATE TABLE IF NOT EXISTS project_notes (
+      id TEXT PRIMARY KEY NOT NULL,
+      project_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_project_notes_project_updated ON project_notes (project_id, updated_at)"),
     db.prepare(`INSERT OR IGNORE INTO projects
       (id, name, area, status, progress, next_step, due_label, tone)
       VALUES ('project-nexus-v3', 'NEXUS OS V3', 'System', 'Aktiv', 46, 'Datenphase fertigstellen', 'Heute', 'violet')`),
@@ -164,7 +193,11 @@ async function initializeContentStorage() {
     db.prepare(`INSERT OR IGNORE INTO knowledge_items
       (id, type, title, area, content)
       VALUES ('knowledge-server', 'Notiz', 'Home-Server Anforderungen', 'Infrastructure', 'Die spätere Plattform soll selbst gehostet werden können.')`),
+    db.prepare(`INSERT OR IGNORE INTO project_notes
+      (id, project_id, title, content)
+      VALUES ('note-nexus-data-core', 'project-nexus-v3', 'Datenkern', 'Projekte, Aufgaben und Wissen werden dauerhaft in NEXUS gespeichert.')`),
   ]);
+  await ensureInitialBackup();
 }
 
 export function ensureContentStorage() {
@@ -220,6 +253,17 @@ function knowledgeFromRow(row: KnowledgeRow): NexusKnowledgeItem {
   };
 }
 
+function projectNoteFromRow(row: ProjectNoteRow): ProjectNote {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    title: row.title,
+    content: row.content,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export async function listProjects(): Promise<NexusProject[]> {
   const result = await database().prepare(`SELECT * FROM projects
     ORDER BY CASE status WHEN 'Aktiv' THEN 0 WHEN 'Planung' THEN 1 WHEN 'Pausiert' THEN 2 ELSE 3 END,
@@ -229,6 +273,11 @@ export async function listProjects(): Promise<NexusProject[]> {
 
 export async function projectExists(id: string) {
   return Boolean(await database().prepare("SELECT id FROM projects WHERE id = ?").bind(id).first());
+}
+
+export async function getProject(id: string) {
+  const row = await database().prepare("SELECT * FROM projects WHERE id = ?").bind(id).first<ProjectRow>();
+  return row ? projectFromRow(row) : null;
 }
 
 export async function createProject(input: Omit<NexusProject, "createdAt" | "updatedAt">) {
@@ -242,12 +291,27 @@ export async function createProject(input: Omit<NexusProject, "createdAt" | "upd
   return projectFromRow(row);
 }
 
-export async function listTasks(): Promise<NexusTask[]> {
-  const result = await database().prepare(`SELECT tasks.*, projects.name AS project_name
-    FROM tasks LEFT JOIN projects ON projects.id = tasks.project_id
-    ORDER BY tasks.completed ASC,
-      CASE tasks.group_label WHEN 'Heute' THEN 0 WHEN 'Diese Woche' THEN 1 ELSE 2 END,
-      tasks.created_at DESC`).all<TaskRow>();
+export async function updateProject(
+  id: string,
+  input: Pick<NexusProject, "name" | "area" | "status" | "progress" | "nextStep" | "dueLabel" | "tone">,
+) {
+  const updated = await database().prepare(`UPDATE projects SET
+    name = ?, area = ?, status = ?, progress = ?, next_step = ?, due_label = ?, tone = ?,
+    updated_at = CURRENT_TIMESTAMP WHERE id = ? RETURNING id`)
+    .bind(input.name, input.area, input.status, input.progress, input.nextStep, input.dueLabel, input.tone, id)
+    .first<{ id: string }>();
+  return updated ? getProject(id) : null;
+}
+
+export async function listTasks(projectId?: string): Promise<NexusTask[]> {
+  const baseQuery = `SELECT tasks.*, projects.name AS project_name
+    FROM tasks LEFT JOIN projects ON projects.id = tasks.project_id`;
+  const order = `ORDER BY tasks.completed ASC,
+    CASE tasks.group_label WHEN 'Heute' THEN 0 WHEN 'Diese Woche' THEN 1 ELSE 2 END,
+    tasks.created_at DESC`;
+  const result = projectId
+    ? await database().prepare(`${baseQuery} WHERE tasks.project_id = ? ${order}`).bind(projectId).all<TaskRow>()
+    : await database().prepare(`${baseQuery} ${order}`).all<TaskRow>();
   return result.results.map(taskFromRow);
 }
 
@@ -289,4 +353,21 @@ export async function createKnowledgeItem(input: Omit<NexusKnowledgeItem, "creat
     .bind(input.id).first<KnowledgeRow>();
   if (!row) throw new Error("Der Wissenseintrag konnte nicht gespeichert werden.");
   return knowledgeFromRow(row);
+}
+
+export async function listProjectNotes(projectId: string): Promise<ProjectNote[]> {
+  const result = await database().prepare(`SELECT * FROM project_notes
+    WHERE project_id = ? ORDER BY updated_at DESC, title ASC`).bind(projectId).all<ProjectNoteRow>();
+  return result.results.map(projectNoteFromRow);
+}
+
+export async function createProjectNote(input: Omit<ProjectNote, "createdAt" | "updatedAt">) {
+  await database().prepare(`INSERT INTO project_notes
+    (id, project_id, title, content) VALUES (?, ?, ?, ?)`)
+    .bind(input.id, input.projectId, input.title, input.content)
+    .run();
+  const row = await database().prepare("SELECT * FROM project_notes WHERE id = ?")
+    .bind(input.id).first<ProjectNoteRow>();
+  if (!row) throw new Error("Die Projektnotiz konnte nicht gespeichert werden.");
+  return projectNoteFromRow(row);
 }

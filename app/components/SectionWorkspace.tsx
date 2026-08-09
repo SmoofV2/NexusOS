@@ -274,13 +274,13 @@ function ProjectsPage() {
               <div className="board-column-head"><span className={`column-dot ${column.tone}`} /> <strong>{column.title}</strong><small>{column.items.length}</small><button onClick={() => openNexusCapture("project")} aria-label={`Projekt in ${column.title} anlegen`}><Plus size={14} /></button></div>
               <div className="board-cards">
                 {column.items.map((project) => (
-                  <article className={`module-project-card project-${project.tone}`} key={project.id}>
-                    <div><span>{project.area}</span><button><MoreHorizontal size={15} /></button></div>
+                  <a className={`module-project-card project-${project.tone}`} href={`/projects/${project.id}`} key={project.id}>
+                    <div><span>{project.area}</span><i className="project-open-label">Öffnen <ChevronRight size={13} /></i></div>
                     <h3>{project.name}</h3>
                     <p><Target size={13} />{project.nextStep}</p>
                     <div className="module-progress"><i style={{ width: `${project.progress}%` }} /></div>
                     <footer><span>{project.progress}%</span><small><Clock3 size={11} />{project.dueLabel}</small></footer>
-                  </article>
+                  </a>
                 ))}
                 <button className="board-add" onClick={() => openNexusCapture("project")}><Plus size={15} />Projekt hinzufügen</button>
               </div>
@@ -293,7 +293,7 @@ function ProjectsPage() {
         <section className="module-table-card">
           <div className="module-table-head project-table"><span>Projekt</span><span>Bereich</span><span>Status</span><span>Fortschritt</span><span>Nächster Schritt</span></div>
           {projectItems.map((project) => (
-            <div className="module-table-row project-table" key={project.id}><strong>{project.name}</strong><span>{project.area}</span><span><i className={`status-pill status-${project.status.toLowerCase()}`}>{project.status}</i></span><span>{project.progress}%</span><span>{project.nextStep}</span></div>
+            <a className="module-table-row project-table project-link-row" href={`/projects/${project.id}`} key={project.id}><strong>{project.name}</strong><span>{project.area}</span><span><i className={`status-pill status-${project.status.toLowerCase()}`}>{project.status}</i></span><span>{project.progress}%</span><span>{project.nextStep}<ChevronRight size={13} /></span></a>
           ))}
         </section>
       )}
@@ -302,7 +302,7 @@ function ProjectsPage() {
         <section className="roadmap-view">
           <div className="roadmap-months"><span>August</span><span>September</span><span>Oktober</span></div>
           {projectItems.map((project, index) => (
-            <div className="roadmap-row" key={project.id}><strong>{project.name}</strong><div><i className={`roadmap-bar road-${project.tone}`} style={{ left: `${index * 11}%`, width: `${26 + project.progress / 3}%` }}>{project.progress}%</i></div></div>
+            <div className="roadmap-row" key={project.id}><a href={`/projects/${project.id}`}><strong>{project.name}</strong><ChevronRight size={12} /></a><div><i className={`roadmap-bar road-${project.tone}`} style={{ left: `${index * 11}%`, width: `${26 + project.progress / 3}%` }}>{project.progress}%</i></div></div>
           ))}
         </section>
       )}
@@ -652,14 +652,14 @@ function SettingsPage() {
           <article className="settings-card"><div><span><Sparkles size={18} /></span><p><strong>Darstellung</strong><small>Dein Farbschema wird direkt über die drei Punkte oben rechts gewählt und auf diesem Gerät gespeichert.</small></p></div><div className="settings-theme-preview"><i className="preview-violet" /><i className="preview-blue" /><i className="preview-green" /></div></article>
           <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Projekte, Aufgaben, Wissen und Counter</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Pfand im Übergang</small></span><i className="warning">Führend</i></p><p><span><strong>Notion V2</strong><small>Vorlage für Migration</small></span><i>Verbunden</i></p></div></article>
           <article className="settings-card"><div><span><LockKeyhole size={18} /></span><p><strong>Privatsphäre</strong><small>NEXUS ist derzeit als private Site veröffentlicht.</small></p></div><div className="privacy-state"><ShieldCheck size={20} /><span><strong>Nur Marco</strong><small>Keine öffentliche Freigabe und keine Gruppen.</small></span></div></article>
-          <article className="settings-card"><div><span><Archive size={18} /></span><p><strong>Backup & Wiederherstellung</strong><small>Versionsstände werden bei jeder Veröffentlichung gespeichert. Ein vollständiger Datenexport folgt mit der Migration.</small></p></div><button className="settings-secondary">Versionsverlauf ansehen</button></article>
+          <article className="settings-card"><div><span><Archive size={18} /></span><p><strong>Backup & Wiederherstellung</strong><small>Vollständige Momentaufnahmen lassen sich im Backup-Center erstellen, prüfen und herunterladen.</small></p></div><a className="settings-secondary" href="/backups">Backup-Center öffnen</a></article>
         </div>
       </section>
     </>
   );
 }
 
-export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview"> }) {
+export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "backups"> }) {
   return (
     <NexusShell active={section}>
       <div className="module-page">

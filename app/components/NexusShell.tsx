@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Full document navigation avoids the current multi-route client-navigation lock. */
 
 import {
+  Archive,
   Bell,
   BookOpen,
   Boxes,
@@ -35,6 +36,7 @@ export type SectionId =
   | "finance"
   | "review"
   | "systems"
+  | "backups"
   | "settings";
 
 type Theme = "violet" | "blue" | "green";
@@ -54,6 +56,7 @@ const navigation = [
   { id: "finance", label: "Finanzen", href: "/finance", icon: WalletCards },
   { id: "review", label: "Review", href: "/review", icon: TimerReset },
   { id: "systems", label: "Systeme", href: "/systems", icon: Boxes },
+  { id: "backups", label: "Backups", href: "/backups", icon: Archive },
 ] as const;
 
 export function NexusShell({

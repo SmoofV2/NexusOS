@@ -17,10 +17,11 @@ function text(value: unknown, fallback: string, max: number) {
   return normalized || fallback;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await ensureContentStorage();
-    return Response.json({ tasks: await listTasks() });
+    const projectId = new URL(request.url).searchParams.get("projectId") || undefined;
+    return Response.json({ tasks: await listTasks(projectId) });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Aufgaben nicht verfügbar" },

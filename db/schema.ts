@@ -94,3 +94,35 @@ export const knowledgeItems = sqliteTable(
     index("idx_knowledge_type").on(table.type),
   ],
 );
+
+export const projectNotes = sqliteTable(
+  "project_notes",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    title: text("title").notNull(),
+    content: text("content").notNull().default(""),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("idx_project_notes_project_updated").on(table.projectId, table.updatedAt)],
+);
+
+export const backups = sqliteTable(
+  "backups",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    kind: text("kind").notNull().default("Manuell"),
+    snapshotJson: text("snapshot_json").notNull(),
+    projectCount: integer("project_count").notNull().default(0),
+    taskCount: integer("task_count").notNull().default(0),
+    knowledgeCount: integer("knowledge_count").notNull().default(0),
+    noteCount: integer("note_count").notNull().default(0),
+    counterCount: integer("counter_count").notNull().default(0),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("idx_backups_created").on(table.createdAt)],
+);

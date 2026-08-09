@@ -74,10 +74,12 @@ const navigation = [
   { label: "Finanzen", icon: WalletCards, href: "/finance" },
   { label: "Review", icon: TimerReset, href: "/review" },
   { label: "Systeme", icon: Boxes, href: "/systems" },
+  { label: "Backups", icon: Archive, href: "/backups" },
 ];
 
 const projects = [
   {
+    id: "project-nexus-v3",
     title: "NEXUS OS V3",
     area: "System",
     progress: 46,
@@ -85,6 +87,7 @@ const projects = [
     tone: "violet",
   },
   {
+    id: "project-home-server",
     title: "Home Server",
     area: "Infrastructure",
     progress: 18,
@@ -92,6 +95,7 @@ const projects = [
     tone: "blue",
   },
   {
+    id: "project-smartwatch",
     title: "Smartwatch Setup",
     area: "Devices",
     progress: 64,
@@ -182,12 +186,13 @@ export default function HomePage() {
           fetch("/api/tasks"),
           fetch("/api/knowledge"),
         ]);
-        const projectData = await projectResponse.json() as { projects?: Array<{ name: string; area: string; progress: number; status: string; tone: string }> };
+        const projectData = await projectResponse.json() as { projects?: Array<{ id: string; name: string; area: string; progress: number; status: string; tone: string }> };
         const taskData = await taskResponse.json() as { tasks?: Array<{ title: string; projectName: string; dueLabel: string; groupLabel: string; completed: boolean }> };
         const knowledgeData = await knowledgeResponse.json() as { items?: Array<{ type: string; title: string; updatedAt: string }> };
         if (cancelled) return;
         if (projectResponse.ok && projectData.projects) {
           setDashboardProjects(projectData.projects.map((project) => ({
+            id: project.id,
             title: project.name,
             area: project.area,
             progress: project.progress,
@@ -376,12 +381,12 @@ export default function HomePage() {
               </div>
               <div className="project-grid">
                 {dashboardProjects.slice(0, 3).map((project) => (
-                  <article className={`project-card tone-${project.tone}`} key={project.title}>
+                  <a className={`project-card tone-${project.tone}`} href={`/projects/${project.id}`} key={project.id}>
                     <div className="project-top"><span>{project.area}</span><small>{project.status}</small></div>
                     <h3>{project.title}</h3>
                     <div className="progress-line"><i style={{ width: `${project.progress}%` }} /></div>
-                    <div className="project-meta"><span>{project.progress}%</span><span>Nächster Schritt bereit</span></div>
-                  </article>
+                    <div className="project-meta"><span>{project.progress}%</span><span>Projekt öffnen <ChevronRight size={12} /></span></div>
+                  </a>
                 ))}
               </div>
             </section>

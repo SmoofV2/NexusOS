@@ -45,6 +45,7 @@ test("server-renders every NEXUS workspace page", async () => {
     ["/finance", "Finanzen | NEXUS OS", "FINANCE HUB"],
     ["/review", "Review | NEXUS OS", "REVIEW HUB"],
     ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
+    ["/backups", "Backups | NEXUS OS", "BACKUP CENTER"],
     ["/settings", "Einstellungen | NEXUS OS", "NEXUS CONTROL"],
   ];
 
@@ -69,10 +70,20 @@ test("workspace navigation uses reliable document links", async () => {
     "/finance",
     "/review",
     "/systems",
+    "/backups",
     "/settings",
   ]) {
     assert.match(html, new RegExp(`<a[^>]+href=["']${href}["']`, "i"), href);
   }
+});
+
+test("server-renders a project detail workspace shell", async () => {
+  const response = await render("/projects/project-nexus-v3");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>Projekt \| NEXUS OS<\/title>/i);
+  assert.match(html, /Projekt wird geöffnet/);
+  assert.match(html, /href="\/projects"/);
 });
 
 test("mobile navigation marks only the current workspace destination", async () => {
