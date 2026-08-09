@@ -40,6 +40,7 @@ import {
   PackageCheck,
   Plus,
   RotateCcw,
+  Save,
   Search,
   Server,
   Settings,
@@ -52,7 +53,7 @@ import {
   WalletCards,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { openNexusCapture, type CaptureType } from "./CaptureCenter";
 import { NexusShell, type SectionId } from "./NexusShell";
 
@@ -128,6 +129,21 @@ type KnowledgeRecord = {
   updatedAt: string;
 };
 
+type ReviewSession = {
+  id: string;
+  kind: "Weekly";
+  periodKey: string;
+  status: "In Arbeit" | "Abgeschlossen";
+  completedSteps: string[];
+  bottleneck: string;
+  goals: [string, string, string];
+  nextAction: string;
+  notes: string;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 const pageConfig = {
   projects: {
     eyebrow: "WORK HUB",
@@ -197,6 +213,20 @@ function eventTime(value: string) {
   const date = new Date(normalized);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function localWeekKey(date = new Date()) {
+  const localDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const weekday = localDate.getUTCDay() || 7;
+  localDate.setUTCDate(localDate.getUTCDate() + 4 - weekday);
+  const yearStart = new Date(Date.UTC(localDate.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((localDate.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${localDate.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function weekLabel(periodKey: string) {
+  const [year, week] = periodKey.split("-W");
+  return `KW ${Number(week)} · ${year}`;
 }
 
 function PageIntro({ section, action }: { section: keyof typeof pageConfig; action?: { label: string; type: CaptureType } }) {
@@ -600,35 +630,158 @@ function FinancePage() {
 }
 
 function ReviewPage() {
-  const [checked, setChecked] = useState<number[]>([]);
-  const steps = [
-    { title: "Sammeln", detail: "Capture und lose Gedanken an einen Ort bringen", meta: "Inbox · Wissen", icon: Inbox },
-    { title: "Aufgaben klären", detail: "Offene Punkte prüfen und nächsten Schritt festlegen", meta: "Tasks · Fokus", icon: ListChecks },
-    { title: "Projekte prüfen", detail: "Status, Engpass und nächsten Meilenstein aktualisieren", meta: "Projects · Roadmap", icon: FolderKanban },
-    { title: "Werte kontrollieren", detail: "Counter und später Finanzen auf Veränderungen prüfen", meta: "Counter · Finance", icon: BarChart3 },
-    { title: "Woche entscheiden", detail: "Drei Ergebnisse wählen, die wirklich zählen", meta: "Plan · Fokus", icon: Target },
-  ];
+  const [review, setReview] = useState<ReviewSession | null>(null);
+  const [history, setHistory] = useState<ReviewSession[]>([]);
+  const [projectItems, setProjectItems] = useState<ProjectRecord[]>([]);
+  const [taskItems, setTaskItems] = useState<TaskRecord[]>([]);
+  const [counter, setCounter] = useState<PfandCounter | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadReview() {
+      try {
+        const period = localWeekKey();
+        const [reviewResponse, projectResponse, taskResponse, counterResponse] = await Promise.all([
+          fetch(`/api/reviews?period=${encodeURIComponent(period)}`),
+          fetch("/api/projects"),
+          fetch("/api/tasks"),
+          fetch("/api/counters/pfand"),
+        ]);
+        const reviewData = await reviewResponse.json() as { review?: ReviewSession; history?: ReviewSession[]; error?: string };
+        const projectData = await projectResponse.json() as { projects?: ProjectRecord[]; error?: string };
+        const taskData = await taskResponse.json() as { tasks?: TaskRecord[]; error?: string };
+        const counterData = await counterResponse.json() as { counter?: PfandCounter; error?: string };
+        if (!reviewResponse.ok || !reviewData.review) throw new Error(reviewData.error || "Review nicht verfügbar");
+        if (!projectResponse.ok || !projectData.projects) throw new Error(projectData.error || "Projekte nicht verfügbar");
+        if (!taskResponse.ok || !taskData.tasks) throw new Error(taskData.error || "Aufgaben nicht verfügbar");
+        if (!cancelled) {
+          setReview(reviewData.review);
+          setHistory(reviewData.history ?? []);
+          setProjectItems(projectData.projects);
+          setTaskItems(taskData.tasks);
+          if (counterResponse.ok && counterData.counter) setCounter(counterData.counter);
+        }
+      } catch (requestError) {
+        if (!cancelled) setError(requestError instanceof Error ? requestError.message : "Review nicht verfügbar");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadReview();
+    return () => { cancelled = true; };
+  }, []);
+
+  const openTasks = taskItems.filter((task) => !task.completed);
+  const todayTasks = openTasks.filter((task) => task.groupLabel === "Heute");
+  const inboxTasks = openTasks.filter((task) => !task.projectId);
+  const activeProjects = projectItems.filter((project) => project.status === "Aktiv");
+  const percentage = review ? Math.round((review.completedSteps.length / 5) * 100) : 0;
+  const completionReady = Boolean(review
+    && review.completedSteps.length === 5
+    && review.bottleneck.trim()
+    && review.goals.every((goal) => goal.trim())
+    && review.nextAction.trim());
+
+  const steps = review ? [
+    { id: "capture", title: "Sammeln", detail: inboxTasks.length ? `${inboxTasks.length} offene ${inboxTasks.length === 1 ? "Aufgabe wartet" : "Aufgaben warten"} in der Inbox` : "Inbox ist leer — neue Einfälle sind einsortiert", meta: "Inbox öffnen", href: "/tasks", icon: Inbox },
+    { id: "tasks", title: "Aufgaben klären", detail: `${openTasks.length} offen · ${todayTasks.length} davon im heutigen Fokus`, meta: "Aufgaben prüfen", href: "/tasks", icon: ListChecks },
+    { id: "projects", title: "Projekte prüfen", detail: `${activeProjects.length} aktiv · nächsten Schritt und Engpass kontrollieren`, meta: "Projekte öffnen", href: "/projects", icon: FolderKanban },
+    { id: "values", title: "Werte kontrollieren", detail: counter ? `${counter.currentCount} ${counter.unitLabel} · ${money(counter.currentCount * counter.unitValueCents, counter.currency)}` : "Counter und Wertquellen kontrollieren", meta: "Counter öffnen", href: "/counter", icon: BarChart3 },
+    { id: "plan", title: "Woche entscheiden", detail: "Engpass, drei Ergebnisse und ersten Schritt verbindlich festhalten", meta: "Entscheidungen rechts eintragen", href: "#review-decisions", icon: Target },
+  ] : [];
+
+  function showNotice(message: string) {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2400);
+  }
+
+  async function persist(nextReview: ReviewSession, message?: string) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/reviews", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextReview),
+      });
+      const data = await response.json() as { review?: ReviewSession; error?: string };
+      if (!response.ok || !data.review) throw new Error(data.error || "Review konnte nicht gespeichert werden");
+      setReview(data.review);
+      if (message) showNotice(message);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Review konnte nicht gespeichert werden");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function toggleStep(stepId: string) {
+    if (!review || saving) return;
+    const completedSteps = review.completedSteps.includes(stepId)
+      ? review.completedSteps.filter((id) => id !== stepId)
+      : [...review.completedSteps, stepId];
+    const nextReview = { ...review, status: "In Arbeit" as const, completedSteps };
+    setReview(nextReview);
+    void persist(nextReview);
+  }
+
+  function saveDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!review) return;
+    void persist({ ...review, status: "In Arbeit" }, "Review-Entwurf wurde gespeichert.");
+  }
+
+  function finishReview() {
+    if (!review || !completionReady) return;
+    void persist({ ...review, status: "Abgeschlossen" }, "Weekly Review ist abgeschlossen.");
+  }
+
   return (
     <>
-      <PageIntro section="review" />
-      <StatStrip items={[
-        { label: "Weekly Review", value: "Freitag", detail: "18:00 Uhr", icon: CalendarDays, tone: "accent" },
-        { label: "Schritte", value: "5", detail: "In logischer Reihenfolge", icon: ListChecks },
-        { label: "Fortschritt", value: `${checked.length}/5`, detail: "In dieser Sitzung", icon: CheckCircle2, tone: "green" },
-        { label: "Ziel", value: "3", detail: "Ergebnisse für nächste Woche", icon: Target },
-      ]} />
-      <section className="review-page-grid">
-        <article className="review-run-card">
-          <div className="module-card-title"><div><p className="eyebrow">WEEKLY REVIEW</p><h2>Von offen zu entschieden</h2></div><span>{Math.round((checked.length / steps.length) * 100)}%</span></div>
-          <div className="review-run-progress"><i style={{ width: `${(checked.length / steps.length) * 100}%` }} /></div>
-          {steps.map((step, index) => <div className={checked.includes(index) ? "review-step checked" : "review-step"} key={step.title}><button onClick={() => setChecked((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])}>{checked.includes(index) ? <Check size={14} /> : index + 1}</button><span><strong>{step.title}</strong><p>{step.detail}</p><small><step.icon size={11} />{step.meta}</small></span><ChevronRight size={16} /></div>)}
-        </article>
-        <aside className="review-side-stack">
-          <article><p className="eyebrow">ERGEBNIS</p><h3>Am Ende steht keine Liste, sondern Klarheit.</h3><div><span>1</span><p><strong>Engpass</strong><small>Was hält dich auf?</small></p></div><div><span>3</span><p><strong>Wochenziele</strong><small>Was zählt wirklich?</small></p></div><div><span>1</span><p><strong>Erster Schritt</strong><small>Was passiert als Nächstes?</small></p></div></article>
-          <article className="review-rhythm"><p className="eyebrow">RHYTHMUS</p><h3>Kurze und große Reviews</h3><p><span>Täglich</span><strong>5 Min · Capture & Fokus</strong></p><p><span>Wöchentlich</span><strong>30 Min · System Review</strong></p><p><span>Monatlich</span><strong>60 Min · Richtung & Ziele</strong></p></article>
-        </aside>
-      </section>
-      <p className="module-hint"><ShieldCheck size={14} />Die Häkchen dienen hier als Review-Vorschau und werden noch nicht dauerhaft gespeichert.</p>
+      <PageIntro section="review" action={{ label: "Erfassen", type: "task" }} />
+      {loading && <div className="module-empty large"><RotateCcw className="spinner-icon" size={24} /><strong>Review-Zentrale wird vorbereitet</strong></div>}
+      {!loading && error && !review && <div className="module-empty large"><ShieldCheck size={25} /><strong>Review nicht verfügbar</strong><p>{error}</p></div>}
+      {review && (
+        <>
+          <div className="review-live-banner"><span><CalendarDays size={18} /></span><div><p className="eyebrow">AKTUELLE WOCHE</p><strong>{weekLabel(review.periodKey)}</strong><small>{review.status === "Abgeschlossen" ? `Abgeschlossen ${review.completedAt ? eventTime(review.completedAt) : ""}` : "Fortschritt wird dauerhaft in NEXUS gespeichert"}</small></div><i className={review.status === "Abgeschlossen" ? "complete" : "active"}>{review.status}</i></div>
+          <StatStrip items={[
+            { label: "Review", value: `${percentage}%`, detail: `${review.completedSteps.length} von 5 Schritten`, icon: CheckCircle2, tone: percentage === 100 ? "green" : "accent" },
+            { label: "Heute offen", value: `${todayTasks.length}`, detail: "Fokus-Aufgaben", icon: ListChecks },
+            { label: "Aktive Projekte", value: `${activeProjects.length}`, detail: "Mit nächstem Schritt", icon: FolderKanban },
+            { label: "Inbox", value: `${inboxTasks.length}`, detail: inboxTasks.length ? "Noch zuzuordnen" : "Sauber", icon: Inbox },
+          ]} />
+          <section className="review-workspace-grid">
+            <article className="review-run-card">
+              <div className="module-card-title"><div><p className="eyebrow">LIVE-CHECKLISTE</p><h2>Von offen zu entschieden</h2></div><span>{percentage}%</span></div>
+              <div className="review-run-progress"><i style={{ width: `${percentage}%` }} /></div>
+              {steps.map((step, index) => <div className={review.completedSteps.includes(step.id) ? "review-step checked" : "review-step"} key={step.id}><button disabled={saving} onClick={() => toggleStep(step.id)} aria-label={`${step.title} ${review.completedSteps.includes(step.id) ? "als offen" : "als erledigt"} markieren`}>{review.completedSteps.includes(step.id) ? <Check size={14} /> : index + 1}</button><span><strong>{step.title}</strong><p>{step.detail}</p><a href={step.href}><step.icon size={11} />{step.meta}<ChevronRight size={11} /></a></span></div>)}
+            </article>
+
+            <form className="review-decision-card" id="review-decisions" onSubmit={saveDraft}>
+              <div className="review-decision-head"><div><p className="eyebrow">WOCHENENTSCHEIDUNG</p><h2>Was jetzt wirklich zählt</h2></div><Target size={19} /></div>
+              <label>Größter Engpass<textarea value={review.bottleneck} onChange={(event) => setReview({ ...review, bottleneck: event.target.value })} placeholder="Was hält dich oder das System gerade am stärksten auf?" maxLength={500} /></label>
+              <fieldset><legend>Drei Ergebnisse für diese Woche</legend>{review.goals.map((goal, index) => <label key={index}><span>{index + 1}</span><input value={goal} onChange={(event) => { const goals = [...review.goals] as [string, string, string]; goals[index] = event.target.value; setReview({ ...review, goals }); }} placeholder={index === 0 ? "Wichtigstes Ergebnis" : index === 1 ? "Zweites Ergebnis" : "Drittes Ergebnis"} maxLength={240} /></label>)}</fieldset>
+              <label>Erster konkreter Schritt<input value={review.nextAction} onChange={(event) => setReview({ ...review, nextAction: event.target.value })} placeholder="Was machst du als Nächstes?" maxLength={240} /></label>
+              <label>Notizen <span>optional</span><textarea value={review.notes} onChange={(event) => setReview({ ...review, notes: event.target.value })} placeholder="Entscheidungen, Beobachtungen oder Kontext …" maxLength={3000} /></label>
+              {error && <p className="review-form-error">{error}</p>}
+              <div className="review-form-actions"><button className="review-save-secondary" disabled={saving}><Save size={15} />{saving ? "Speichert …" : "Entwurf speichern"}</button><button type="button" className="primary-button" disabled={saving || !completionReady} onClick={finishReview}><CheckCircle2 size={15} />Review abschließen</button></div>
+              {!completionReady && <p className="review-completion-hint">Zum Abschließen: alle fünf Schritte, Engpass, drei Ergebnisse und ersten Schritt ausfüllen.</p>}
+            </form>
+          </section>
+
+          <section className="review-bottom-grid">
+            <article className="review-history-card"><div className="module-card-title"><div><p className="eyebrow">VERLAUF</p><h2>Frühere Weekly Reviews</h2></div><Archive size={17} /></div>{history.length ? history.map((item) => <div className="review-history-row" key={item.id}><span className={item.status === "Abgeschlossen" ? "done" : "open"}>{item.status === "Abgeschlossen" ? <Check size={12} /> : <Clock3 size={12} />}</span><div><strong>{weekLabel(item.periodKey)}</strong><small>{item.goals.filter(Boolean).length} Ziele · {item.completedSteps.length}/5 Schritte</small></div><time>{eventTime(item.updatedAt)}</time></div>) : <div className="module-empty"><TimerReset size={24} /><strong>Dies ist dein erster gespeicherter Review</strong><p>Ab nächster Woche entsteht hier dein Verlauf.</p></div>}</article>
+            <article className="review-rhythm-card"><p className="eyebrow">RHYTHMUS</p><h3>Ein System, drei Flughöhen</h3><div><span>Täglich</span><strong>5 Min · Capture & Fokus</strong></div><div><span>Wöchentlich</span><strong>30 Min · Entscheiden</strong></div><div><span>Monatlich</span><strong>60 Min · Richtung prüfen</strong></div></article>
+          </section>
+          <p className="module-hint"><ShieldCheck size={14} />Review-Fortschritt und Entscheidungen werden dauerhaft gespeichert und in zukünftige NEXUS-Backups aufgenommen.</p>
+        </>
+      )}
+      {notice && <div className="toast"><Check size={16} />{notice}</div>}
     </>
   );
 }

@@ -93,3 +93,12 @@ test("mobile navigation marks only the current workspace destination", async () 
   assert.match(html, /<a class="active" href="\/tasks">/i);
   assert.doesNotMatch(html, /<a class="active" href="\/counter">/i);
 });
+
+test("review workspace renders the persistent control center shell", async () => {
+  const response = await render("/review");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Review-Zentrale wird vorbereitet/);
+  assert.match(html, /Erfassen/);
+  assert.match(html, /REVIEW HUB/);
+});

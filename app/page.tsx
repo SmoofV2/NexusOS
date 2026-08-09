@@ -76,6 +76,16 @@ type PfandCounter = {
   };
 };
 
+type ReviewSummary = {
+  id: string;
+  periodKey: string;
+  status: "In Arbeit" | "Abgeschlossen";
+  completedSteps: string[];
+  bottleneck: string;
+  goals: [string, string, string];
+  nextAction: string;
+};
+
 const navigation = [
   { label: "Übersicht", icon: Home, href: "/" },
   { label: "Projekte", icon: FolderKanban, href: "/projects" },
@@ -160,6 +170,15 @@ function greetingFor(date: Date) {
   return "Guten Abend";
 }
 
+function localWeekKey(date = new Date()) {
+  const localDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const weekday = localDate.getUTCDay() || 7;
+  localDate.setUTCDate(localDate.getUTCDate() + 4 - weekday);
+  const yearStart = new Date(Date.UTC(localDate.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((localDate.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${localDate.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
 export default function HomePage() {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === "undefined") return "violet";
@@ -180,6 +199,7 @@ export default function HomePage() {
   const [dashboardProjects, setDashboardProjects] = useState(projects);
   const [dashboardTasks, setDashboardTasks] = useState(focusTasks);
   const [dashboardKnowledge, setDashboardKnowledge] = useState(recentKnowledge);
+  const [dashboardReview, setDashboardReview] = useState<ReviewSummary | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -213,14 +233,16 @@ export default function HomePage() {
     let cancelled = false;
     async function loadWorkspaceSummary() {
       try {
-        const [projectResponse, taskResponse, knowledgeResponse] = await Promise.all([
+        const [projectResponse, taskResponse, knowledgeResponse, reviewResponse] = await Promise.all([
           fetch("/api/projects"),
           fetch("/api/tasks"),
           fetch("/api/knowledge"),
+          fetch(`/api/reviews?period=${encodeURIComponent(localWeekKey())}`),
         ]);
         const projectData = await projectResponse.json() as { projects?: Array<{ id: string; name: string; area: string; progress: number; status: string; tone: string }> };
         const taskData = await taskResponse.json() as { tasks?: Array<{ title: string; projectName: string; dueLabel: string; groupLabel: string; completed: boolean }> };
         const knowledgeData = await knowledgeResponse.json() as { items?: Array<{ type: string; title: string; updatedAt: string }> };
+        const reviewData = await reviewResponse.json() as { review?: ReviewSummary };
         if (cancelled) return;
         if (projectResponse.ok && projectData.projects) {
           setDashboardProjects(projectData.projects.map((project) => ({
@@ -245,6 +267,7 @@ export default function HomePage() {
             updated: `${eventTime(item.updatedAt)} aktualisiert`,
           })));
         }
+        if (reviewResponse.ok && reviewData.review) setDashboardReview(reviewData.review);
       } catch {
         // The initial dashboard content remains visible if a data source is temporarily unavailable.
       }
@@ -439,11 +462,11 @@ export default function HomePage() {
                   <CalendarDays size={19} className="accent-icon" />
                 </div>
                 <div className="review-flow">
-                  <div><span>01</span><p><strong>Sammeln</strong><small>Inbox leeren</small></p></div>
-                  <div><span>02</span><p><strong>Entscheiden</strong><small>Engpass wählen</small></p></div>
-                  <div><span>03</span><p><strong>Planen</strong><small>Nächsten Schritt setzen</small></p></div>
+                  {(dashboardReview?.goals.some(Boolean) ? dashboardReview.goals : ["Inbox leeren", "Engpass wählen", "Nächsten Schritt setzen"]).map((goal, index) => (
+                    <div key={`${goal}-${index}`}><span>{String(index + 1).padStart(2, "0")}</span><p><strong>{dashboardReview?.goals.some(Boolean) ? goal || "Noch offen" : ["Sammeln", "Entscheiden", "Planen"][index]}</strong><small>{dashboardReview?.goals.some(Boolean) ? "Wochenziel" : goal}</small></p></div>
+                  ))}
                 </div>
-                <div className="next-review"><span>Nächster Weekly Review</span><strong>Freitag · 18:00</strong></div>
+                <a className="next-review" href="/review"><span>{dashboardReview?.status === "Abgeschlossen" ? "Weekly Review abgeschlossen" : "Aktueller Weekly Review"}</span><strong>{dashboardReview ? `${Math.round((dashboardReview.completedSteps.length / 5) * 100)}% · Öffnen` : "Starten"}</strong></a>
               </article>
             </section>
 

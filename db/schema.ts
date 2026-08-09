@@ -126,6 +126,28 @@ export const projectNotes = sqliteTable(
   (table) => [index("idx_project_notes_project_updated").on(table.projectId, table.updatedAt)],
 );
 
+export const reviewSessions = sqliteTable(
+  "review_sessions",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull().default("Weekly"),
+    periodKey: text("period_key").notNull(),
+    status: text("status").notNull().default("In Arbeit"),
+    completedStepsJson: text("completed_steps_json").notNull().default("[]"),
+    bottleneck: text("bottleneck").notNull().default(""),
+    goalsJson: text("goals_json").notNull().default('["","",""]'),
+    nextAction: text("next_action").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    completedAt: text("completed_at"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("idx_review_sessions_kind_period").on(table.kind, table.periodKey),
+    index("idx_review_sessions_updated").on(table.updatedAt),
+  ],
+);
+
 export const backups = sqliteTable(
   "backups",
   {
