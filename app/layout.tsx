@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL("https://nexus-os-marco.sites.openai.com"),
+  title: "NEXUS OS — Dein persönliches System",
+  description:
+    "Projekte, Aufgaben, Wissen und Counter in einem ruhigen persönlichen Dashboard.",
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+  },
+  openGraph: {
+    title: "NEXUS OS",
+    description: "Dein persönliches System für Fokus, Wissen und Fortschritt.",
+    type: "website",
+    images: [
+      {
+        url: "https://nexus-os-marco.sites.openai.com/og.png",
+        width: 1200,
+        height: 630,
+        alt: "NEXUS OS Dashboard mit Pfand-Counter",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "NEXUS OS",
+    description: "Dein System. Dein Fokus.",
+    images: ["https://nexus-os-marco.sites.openai.com/og.png"],
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="de">
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        {children}
+      </body>
+    </html>
+  );
+}

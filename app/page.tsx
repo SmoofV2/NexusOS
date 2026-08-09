@@ -1,0 +1,493 @@
+"use client";
+
+import {
+  Archive,
+  Bell,
+  BookOpen,
+  Bot,
+  Boxes,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  CircleDollarSign,
+  Cloud,
+  Command,
+  FolderKanban,
+  Gauge,
+  Home,
+  Layers3,
+  ListTodo,
+  Menu,
+  Mic2,
+  Minus,
+  PackageCheck,
+  Plus,
+  Search,
+  Server,
+  Settings,
+  Sparkles,
+  Target,
+  TimerReset,
+  WalletCards,
+  X,
+  Zap,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+type Theme = "violet" | "blue" | "green";
+
+type CounterEvent = {
+  id: string;
+  action: string;
+  delta: number;
+  valueCents: number;
+  source: string;
+  note: string | null;
+  occurredAt: string;
+};
+
+type PfandCounter = {
+  id: string;
+  name: string;
+  unitLabel: string;
+  currency: string;
+  unitValueCents: number;
+  currentCount: number;
+  siriPhrase: string;
+  legacyDataSourceId: string | null;
+  updatedAt: string;
+  events: CounterEvent[];
+};
+
+const navigation = [
+  { label: "Übersicht", icon: Home, target: "overview" },
+  { label: "Projekte", icon: FolderKanban, target: "projects" },
+  { label: "Aufgaben", icon: ListTodo, target: "tasks" },
+  { label: "Counter", icon: Gauge, target: "counter" },
+  { label: "Wissen", icon: BookOpen, target: "knowledge" },
+  { label: "Finanzen", icon: WalletCards, target: "finance" },
+  { label: "Review", icon: TimerReset, target: "review" },
+  { label: "Systeme", icon: Boxes, target: "systems" },
+];
+
+const projects = [
+  {
+    title: "NEXUS OS V3",
+    area: "System",
+    progress: 32,
+    status: "Im Aufbau",
+    tone: "violet",
+  },
+  {
+    title: "Home Server",
+    area: "Infrastructure",
+    progress: 18,
+    status: "Geplant",
+    tone: "blue",
+  },
+  {
+    title: "Smartwatch Setup",
+    area: "Devices",
+    progress: 64,
+    status: "Aktiv",
+    tone: "green",
+  },
+];
+
+const focusTasks = [
+  { title: "Dashboard-Grundlage abschließen", project: "NEXUS OS V3", due: "Heute" },
+  { title: "Counter API mit Siri verbinden", project: "NEXUS OS V3", due: "Danach" },
+  { title: "V2-Datenfelder zuordnen", project: "Migration", due: "Diese Woche" },
+];
+
+const integrations = [
+  { name: "Notion V2", detail: "Vorlage verbunden", icon: Layers3, state: "online" },
+  { name: "Apple Kurzbefehle", detail: "Pfand dazu", icon: Zap, state: "ready" },
+  { name: "Data Jar", detail: "Übergangsquelle", icon: Cloud, state: "sync" },
+  { name: "Home Server", detail: "Deployment geplant", icon: Server, state: "planned" },
+];
+
+function money(cents: number, currency = "PLN") {
+  return new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency,
+  }).format(cents / 100);
+}
+
+function eventTime(value: string) {
+  const normalized = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("de-DE", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export default function HomePage() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    if (typeof window === "undefined") return "violet";
+    const savedTheme = window.localStorage.getItem("nexus-theme") as Theme | null;
+    return savedTheme && ["violet", "blue", "green"].includes(savedTheme)
+      ? savedTheme
+      : "violet";
+  });
+  const [active, setActive] = useState("Übersicht");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [counter, setCounter] = useState<PfandCounter | null>(null);
+  const [counterBusy, setCounterBusy] = useState(false);
+  const [counterError, setCounterError] = useState("");
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("nexus-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCounter() {
+      try {
+        const response = await fetch("/api/counters/pfand");
+        const data = (await response.json()) as { counter?: PfandCounter; error?: string };
+        if (!response.ok || !data.counter) throw new Error(data.error || "Counter nicht verfügbar");
+        if (!cancelled) setCounter(data.counter);
+      } catch (error) {
+        if (!cancelled) {
+          setCounterError(error instanceof Error ? error.message : "Counter nicht verfügbar");
+        }
+      }
+    }
+    loadCounter();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const totalValue = useMemo(
+    () => (counter ? counter.currentCount * counter.unitValueCents : 850),
+    [counter],
+  );
+
+  function navigate(label: string, target: string) {
+    setActive(label);
+    setMobileMenu(false);
+    document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function changeCounter(delta: number) {
+    if (counterBusy) return;
+    setCounterBusy(true);
+    setCounterError("");
+    try {
+      const response = await fetch("/api/counters/pfand", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: delta > 0 ? "Added" : "Removed",
+          bottles: delta,
+          source: "App",
+          idempotencyKey: `nexus-web-${crypto.randomUUID()}`,
+        }),
+      });
+      const data = (await response.json()) as { counter?: PfandCounter; error?: string };
+      if (!response.ok || !data.counter) throw new Error(data.error || "Änderung fehlgeschlagen");
+      setCounter(data.counter);
+      setNotice(delta > 0 ? "Eine Flasche wurde hinzugefügt." : "Eine Flasche wurde abgezogen.");
+      window.setTimeout(() => setNotice(""), 2600);
+    } catch (error) {
+      setCounterError(error instanceof Error ? error.message : "Änderung fehlgeschlagen");
+    } finally {
+      setCounterBusy(false);
+    }
+  }
+
+  return (
+    <main className="nexus-app">
+      <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`} aria-label="Hauptnavigation">
+        <button className="brand" onClick={() => navigate("Übersicht", "overview")} aria-label="NEXUS Übersicht">
+          <span className="brand-mark"><Command size={20} /></span>
+          <span className="brand-copy"><strong>NEXUS</strong><small>OS · V3 alpha</small></span>
+        </button>
+
+        <nav className="nav-list">
+          {navigation.map((item) => (
+            <button
+              key={item.label}
+              className={active === item.label ? "nav-item active" : "nav-item"}
+              onClick={() => navigate(item.label, item.target)}
+            >
+              <item.icon size={18} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="server-mini">
+            <span className="status-dot" />
+            <span><strong>System stabil</strong><small>Alle Dienste verfügbar</small></span>
+          </div>
+          <button className="nav-item"><Settings size={18} /><span>Einstellungen</span></button>
+        </div>
+      </aside>
+
+      {mobileMenu && <button className="menu-backdrop" aria-label="Menü schließen" onClick={() => setMobileMenu(false)} />}
+
+      <section className="workspace">
+        <header className="topbar">
+          <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menü öffnen">
+            <Menu size={20} />
+          </button>
+          <div className="search-box">
+            <Search size={17} />
+            <input ref={searchRef} aria-label="NEXUS durchsuchen" placeholder="NEXUS durchsuchen …" />
+            <kbd>⌘ K</kbd>
+          </div>
+          <div className="top-actions">
+            <div className="theme-switcher" aria-label="Farbschema wählen">
+              {(["violet", "blue", "green"] as Theme[]).map((color) => (
+                <button
+                  key={color}
+                  className={`theme-dot theme-${color} ${theme === color ? "selected" : ""}`}
+                  aria-label={`${color}es Farbschema`}
+                  onClick={() => setTheme(color)}
+                />
+              ))}
+            </div>
+            <button className="icon-button" aria-label="Mitteilungen"><Bell size={18} /><span className="notification-dot" /></button>
+            <button className="avatar" aria-label="Profil von Marco">MS</button>
+          </div>
+        </header>
+
+        <div className="page-grid">
+          <div className="main-column">
+            <section className="hero" id="overview">
+              <div>
+                <p className="eyebrow">Sonntag · Systemübersicht</p>
+                <h1>Guten Abend, Marco.</h1>
+                <p>Alles Wichtige an einem Ort — ruhig, klar und handlungsbereit.</p>
+              </div>
+              <button className="primary-button" onClick={() => setCaptureOpen(true)}>
+                <Plus size={17} /> Schnell erfassen
+              </button>
+            </section>
+
+            <section className="kpi-grid" aria-label="Kennzahlen">
+              <article className="kpi-card">
+                <span className="kpi-icon"><FolderKanban size={19} /></span>
+                <div><small>Aktive Projekte</small><strong>4</strong><span className="trend">+1 diesen Monat</span></div>
+                <svg viewBox="0 0 120 42" aria-hidden="true"><path d="M2 35 C18 33, 18 23, 33 25 S51 8, 67 15 S88 27, 118 5" /></svg>
+              </article>
+              <article className="kpi-card">
+                <span className="kpi-icon"><ListTodo size={19} /></span>
+                <div><small>Fokus-Aufgaben</small><strong>3</strong><span className="trend neutral">Für heute</span></div>
+                <svg viewBox="0 0 120 42" aria-hidden="true"><path d="M2 31 C18 25, 25 34, 38 20 S59 23, 73 12 S98 17, 118 7" /></svg>
+              </article>
+              <article className="kpi-card counter-kpi">
+                <span className="kpi-icon"><PackageCheck size={19} /></span>
+                <div><small>Pfand-Counter</small><strong>{counter?.currentCount ?? 17}</strong><span className="trend">{money(totalValue)}</span></div>
+                <div className="bottle-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+              </article>
+              <article className="kpi-card">
+                <span className="kpi-icon"><Zap size={19} /></span>
+                <div><small>Systemstatus</small><strong>98%</strong><span className="trend">Stabil</span></div>
+                <svg viewBox="0 0 120 42" aria-hidden="true"><path d="M2 15 C21 11, 32 18, 47 13 S70 15, 84 9 S103 10, 118 5" /></svg>
+              </article>
+            </section>
+
+            <section className="section-block" id="projects">
+              <div className="section-heading">
+                <div><p className="eyebrow">WORK HUB</p><h2>Aktive Projekte</h2></div>
+                <button className="text-button">Alle Projekte <ChevronRight size={15} /></button>
+              </div>
+              <div className="project-grid">
+                {projects.map((project) => (
+                  <article className={`project-card tone-${project.tone}`} key={project.title}>
+                    <div className="project-top"><span>{project.area}</span><small>{project.status}</small></div>
+                    <h3>{project.title}</h3>
+                    <div className="progress-line"><i style={{ width: `${project.progress}%` }} /></div>
+                    <div className="project-meta"><span>{project.progress}%</span><span>Nächster Schritt bereit</span></div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <section className="split-grid">
+              <article className="panel" id="tasks">
+                <div className="section-heading compact">
+                  <div><p className="eyebrow">HEUTE</p><h2>Fokus-Aufgaben</h2></div>
+                  <Target size={19} className="accent-icon" />
+                </div>
+                <div className="task-list">
+                  {focusTasks.map((task, index) => (
+                    <button className="task-row" key={task.title}>
+                      <span className="task-check">{index === 0 ? <span /> : null}</span>
+                      <span className="task-copy"><strong>{task.title}</strong><small>{task.project}</small></span>
+                      <span className="task-due">{task.due}</span>
+                    </button>
+                  ))}
+                </div>
+              </article>
+
+              <article className="panel review-panel" id="review">
+                <div className="section-heading compact">
+                  <div><p className="eyebrow">RHYTHMUS</p><h2>Review, das weiterführt</h2></div>
+                  <CalendarDays size={19} className="accent-icon" />
+                </div>
+                <div className="review-flow">
+                  <div><span>01</span><p><strong>Sammeln</strong><small>Inbox leeren</small></p></div>
+                  <div><span>02</span><p><strong>Entscheiden</strong><small>Engpass wählen</small></p></div>
+                  <div><span>03</span><p><strong>Planen</strong><small>Nächsten Schritt setzen</small></p></div>
+                </div>
+                <div className="next-review"><span>Nächster Weekly Review</span><strong>Freitag · 18:00</strong></div>
+              </article>
+            </section>
+
+            <section className="counter-section" id="counter">
+              <div className="section-heading">
+                <div><p className="eyebrow">COUNTER CENTER</p><h2>Pfand</h2></div>
+                <div className="siri-badge"><Mic2 size={15} /><span>Siri: „Pfand dazu“</span></div>
+              </div>
+              <div className="counter-layout">
+                <article className="counter-main-card">
+                  <div className="counter-visual">
+                    <div className="bottle-shape"><span /></div>
+                    <div>
+                      <small>Aktueller Stand</small>
+                      <strong>{counter?.currentCount ?? 17}</strong>
+                      <span>{counter?.unitLabel ?? "Flaschen"}</span>
+                    </div>
+                  </div>
+                  <div className="counter-value">
+                    <small>Gespeicherter Wert</small>
+                    <strong>{money(totalValue, counter?.currency)}</strong>
+                    <span>{money(counter?.unitValueCents ?? 50, counter?.currency)} pro Flasche</span>
+                  </div>
+                  <div className="counter-controls">
+                    <button onClick={() => changeCounter(-1)} disabled={counterBusy || !counter} aria-label="Eine Flasche abziehen"><Minus size={20} /></button>
+                    <button className="add-button" onClick={() => changeCounter(1)} disabled={counterBusy || !counter}>
+                      {counterBusy ? <span className="spinner" /> : <Plus size={20} />}
+                      1 Flasche
+                    </button>
+                  </div>
+                  {counterError && <p className="counter-error">{counterError}</p>}
+                  <div className="source-truth"><Cloud size={15} /><span>NEXUS speichert Wert und Verlauf dauerhaft. Data Jar bleibt während des Übergangs die führende Quelle.</span></div>
+                </article>
+
+                <article className="counter-history panel">
+                  <div className="history-heading"><div><small>Letzte Änderungen</small><strong>Ereignisverlauf</strong></div><Archive size={18} /></div>
+                  <div className="event-list">
+                    {counter?.events.length ? counter.events.slice(0, 5).map((event) => (
+                      <div className="event-row" key={event.id}>
+                        <span className={event.delta > 0 ? "event-icon plus" : "event-icon minus"}>{event.delta > 0 ? <Plus size={14} /> : <Minus size={14} />}</span>
+                        <span><strong>{event.action === "Added" ? "Flasche hinzugefügt" : "Stand korrigiert"}</strong><small>{event.source} · {eventTime(event.occurredAt)}</small></span>
+                        <b>{event.delta > 0 ? "+" : ""}{event.delta}</b>
+                      </div>
+                    )) : (
+                      <div className="empty-events"><PackageCheck size={22} /><strong>Startstand übernommen</strong><span>17 Flaschen aus Data Jar. Neue Änderungen erscheinen hier.</span></div>
+                    )}
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section className="lower-grid" id="knowledge">
+              <article className="panel knowledge-panel">
+                <div className="section-heading compact"><div><p className="eyebrow">BRAIN</p><h2>Zuletzt im Wissen</h2></div><BookOpen size={19} className="accent-icon" /></div>
+                <div className="knowledge-cards">
+                  <div><span>Entscheidung</span><strong>NEXUS wird plattformunabhängig</strong><small>Heute aktualisiert</small></div>
+                  <div><span>Konzept</span><strong>Notion V2 → V3 Datenmodell</strong><small>Gestern aktualisiert</small></div>
+                </div>
+              </article>
+              <article className="panel finance-panel" id="finance">
+                <div className="section-heading compact"><div><p className="eyebrow">FINANCE</p><h2>Wert im Blick</h2></div><CircleDollarSign size={19} className="accent-icon" /></div>
+                <div className="finance-number"><strong>{money(totalValue)}</strong><span>Pfandwert aktuell</span></div>
+                <div className="mini-bars"><i /><i /><i /><i /><i /><i /><i /></div>
+              </article>
+            </section>
+          </div>
+
+          <aside className="right-rail" aria-label="Systeminformationen">
+            <section className="rail-card focus-card">
+              <p className="eyebrow">JETZT</p>
+              <h2>Foundation Build</h2>
+              <p>Die erste unabhängige NEXUS-Version entsteht aus deiner V2-Vorlage.</p>
+              <div className="focus-progress"><i /><span>32%</span></div>
+              <button><Sparkles size={16} /> Build-Plan öffnen</button>
+            </section>
+
+            <section className="rail-card">
+              <div className="rail-heading"><div><p className="eyebrow">VERBINDUNGEN</p><h2>Integrationen</h2></div><Bot size={18} /></div>
+              <div className="integration-list">
+                {integrations.map((item) => (
+                  <div key={item.name}>
+                    <span className="integration-icon"><item.icon size={16} /></span>
+                    <span><strong>{item.name}</strong><small>{item.detail}</small></span>
+                    <i className={`connection ${item.state}`} />
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rail-card" id="systems">
+              <div className="rail-heading"><div><p className="eyebrow">SYSTEM HEALTH</p><h2>Alles im grünen Bereich</h2></div><Zap size={18} /></div>
+              <div className="health-ring"><div><strong>98</strong><span>%</span></div></div>
+              <div className="health-stats"><span><i />App<small>Online</small></span><span><i />Daten<small>Gesichert</small></span></div>
+            </section>
+          </aside>
+        </div>
+
+        <nav className="mobile-nav" aria-label="Mobile Navigation">
+          {[
+            { label: "Home", icon: Home, target: "overview" },
+            { label: "Aufgaben", icon: ListTodo, target: "tasks" },
+            { label: "Erfassen", icon: Plus, target: "capture" },
+            { label: "Counter", icon: Gauge, target: "counter" },
+            { label: "Mehr", icon: Menu, target: "menu" },
+          ].map((item) => (
+            <button
+              key={item.label}
+              className={item.label === "Erfassen" ? "capture-nav" : ""}
+              onClick={() => item.target === "capture" ? setCaptureOpen(true) : item.target === "menu" ? setMobileMenu(true) : navigate(item.label, item.target)}
+            >
+              <item.icon size={19} /><span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      </section>
+
+      {captureOpen && (
+        <div className="modal-shell" role="dialog" aria-modal="true" aria-label="Schnell erfassen">
+          <button className="modal-backdrop" onClick={() => setCaptureOpen(false)} aria-label="Dialog schließen" />
+          <div className="capture-modal">
+            <button className="modal-close" onClick={() => setCaptureOpen(false)} aria-label="Schließen"><X size={18} /></button>
+            <span className="modal-icon"><Sparkles size={21} /></span>
+            <p className="eyebrow">CAPTURE CENTER</p>
+            <h2>Was möchtest du festhalten?</h2>
+            <p>Die zentrale Erfassung für Aufgaben, Ideen und Wissen folgt als nächster Build-Schritt.</p>
+            <div className="capture-options"><span><ListTodo size={16} /> Aufgabe</span><span><BookOpen size={16} /> Notiz</span><span><FolderKanban size={16} /> Projekt</span></div>
+            <button className="primary-button" onClick={() => setCaptureOpen(false)}><Check size={17} /> Verstanden</button>
+          </div>
+        </div>
+      )}
+
+      {notice && <div className="toast"><Check size={16} />{notice}</div>}
+    </main>
+  );
+}
