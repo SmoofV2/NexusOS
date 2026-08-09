@@ -29,10 +29,10 @@ import {
   Target,
   TimerReset,
   WalletCards,
-  X,
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CaptureCenter } from "./components/CaptureCenter";
 
 type Theme = "violet" | "blue" | "green";
 
@@ -80,7 +80,7 @@ const projects = [
   {
     title: "NEXUS OS V3",
     area: "System",
-    progress: 32,
+    progress: 46,
     status: "Im Aufbau",
     tone: "violet",
   },
@@ -106,9 +106,14 @@ const focusTasks = [
   { title: "V2-Datenfelder zuordnen", project: "Migration", due: "Diese Woche" },
 ];
 
+const recentKnowledge = [
+  { type: "Entscheidung", title: "NEXUS wird plattformunabhängig", updated: "Heute aktualisiert" },
+  { type: "Konzept", title: "Notion V2 → V3 Datenmodell", updated: "Gestern aktualisiert" },
+];
+
 const integrations = [
   { name: "Notion V2", detail: "Vorlage verbunden", icon: Layers3, state: "online" },
-  { name: "Apple Kurzbefehle", detail: "Pfand dazu", icon: Zap, state: "ready" },
+  { name: "Apple Kurzbefehle", detail: "NEXUS-Anbindung offen", icon: Zap, state: "sync" },
   { name: "Data Jar", detail: "Übergangsquelle", icon: Cloud, state: "sync" },
   { name: "Home Server", detail: "Deployment geplant", icon: Server, state: "planned" },
 ];
@@ -147,6 +152,9 @@ export default function HomePage() {
   const [counterError, setCounterError] = useState("");
   const [captureOpen, setCaptureOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [dashboardProjects, setDashboardProjects] = useState(projects);
+  const [dashboardTasks, setDashboardTasks] = useState(focusTasks);
+  const [dashboardKnowledge, setDashboardKnowledge] = useState(recentKnowledge);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -163,6 +171,49 @@ export default function HomePage() {
     };
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadWorkspaceSummary() {
+      try {
+        const [projectResponse, taskResponse, knowledgeResponse] = await Promise.all([
+          fetch("/api/projects"),
+          fetch("/api/tasks"),
+          fetch("/api/knowledge"),
+        ]);
+        const projectData = await projectResponse.json() as { projects?: Array<{ name: string; area: string; progress: number; status: string; tone: string }> };
+        const taskData = await taskResponse.json() as { tasks?: Array<{ title: string; projectName: string; dueLabel: string; groupLabel: string; completed: boolean }> };
+        const knowledgeData = await knowledgeResponse.json() as { items?: Array<{ type: string; title: string; updatedAt: string }> };
+        if (cancelled) return;
+        if (projectResponse.ok && projectData.projects) {
+          setDashboardProjects(projectData.projects.map((project) => ({
+            title: project.name,
+            area: project.area,
+            progress: project.progress,
+            status: project.status,
+            tone: project.tone,
+          })));
+        }
+        if (taskResponse.ok && taskData.tasks) {
+          setDashboardTasks(taskData.tasks
+            .filter((task) => task.groupLabel === "Heute" && !task.completed)
+            .slice(0, 3)
+            .map((task) => ({ title: task.title, project: task.projectName, due: task.dueLabel })));
+        }
+        if (knowledgeResponse.ok && knowledgeData.items) {
+          setDashboardKnowledge(knowledgeData.items.slice(0, 2).map((item) => ({
+            type: item.type,
+            title: item.title,
+            updated: `${eventTime(item.updatedAt)} aktualisiert`,
+          })));
+        }
+      } catch {
+        // The initial dashboard content remains visible if a data source is temporarily unavailable.
+      }
+    }
+    loadWorkspaceSummary();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -298,12 +349,12 @@ export default function HomePage() {
             <section className="kpi-grid" aria-label="Kennzahlen">
               <article className="kpi-card">
                 <span className="kpi-icon"><FolderKanban size={19} /></span>
-                <div><small>Aktive Projekte</small><strong>4</strong><span className="trend">+1 diesen Monat</span></div>
+                <div><small>Aktive Projekte</small><strong>{dashboardProjects.filter((project) => project.status === "Aktiv").length}</strong><span className="trend">Dauerhaft gespeichert</span></div>
                 <svg viewBox="0 0 120 42" aria-hidden="true"><path d="M2 35 C18 33, 18 23, 33 25 S51 8, 67 15 S88 27, 118 5" /></svg>
               </article>
               <article className="kpi-card">
                 <span className="kpi-icon"><ListTodo size={19} /></span>
-                <div><small>Fokus-Aufgaben</small><strong>3</strong><span className="trend neutral">Für heute</span></div>
+                <div><small>Fokus-Aufgaben</small><strong>{dashboardTasks.length}</strong><span className="trend neutral">Für heute</span></div>
                 <svg viewBox="0 0 120 42" aria-hidden="true"><path d="M2 31 C18 25, 25 34, 38 20 S59 23, 73 12 S98 17, 118 7" /></svg>
               </article>
               <article className="kpi-card counter-kpi">
@@ -324,7 +375,7 @@ export default function HomePage() {
                 <button className="text-button" onClick={() => navigate("Projekte", "/projects")}>Alle Projekte <ChevronRight size={15} /></button>
               </div>
               <div className="project-grid">
-                {projects.map((project) => (
+                {dashboardProjects.slice(0, 3).map((project) => (
                   <article className={`project-card tone-${project.tone}`} key={project.title}>
                     <div className="project-top"><span>{project.area}</span><small>{project.status}</small></div>
                     <h3>{project.title}</h3>
@@ -342,7 +393,7 @@ export default function HomePage() {
                   <Target size={19} className="accent-icon" />
                 </div>
                 <div className="task-list">
-                  {focusTasks.map((task, index) => (
+                  {dashboardTasks.map((task, index) => (
                     <button className="task-row" key={task.title}>
                       <span className="task-check">{index === 0 ? <span /> : null}</span>
                       <span className="task-copy"><strong>{task.title}</strong><small>{task.project}</small></span>
@@ -417,10 +468,7 @@ export default function HomePage() {
             <section className="lower-grid" id="knowledge">
               <article className="panel knowledge-panel">
                 <div className="section-heading compact"><div><p className="eyebrow">BRAIN</p><h2>Zuletzt im Wissen</h2></div><BookOpen size={19} className="accent-icon" /></div>
-                <div className="knowledge-cards">
-                  <div><span>Entscheidung</span><strong>NEXUS wird plattformunabhängig</strong><small>Heute aktualisiert</small></div>
-                  <div><span>Konzept</span><strong>Notion V2 → V3 Datenmodell</strong><small>Gestern aktualisiert</small></div>
-                </div>
+                <div className="knowledge-cards">{dashboardKnowledge.map((item) => <div key={item.title}><span>{item.type}</span><strong>{item.title}</strong><small>{item.updated}</small></div>)}</div>
               </article>
               <article className="panel finance-panel" id="finance">
                 <div className="section-heading compact"><div><p className="eyebrow">FINANCE</p><h2>Wert im Blick</h2></div><CircleDollarSign size={19} className="accent-icon" /></div>
@@ -433,9 +481,9 @@ export default function HomePage() {
           <aside className="right-rail" aria-label="Systeminformationen">
             <section className="rail-card focus-card">
               <p className="eyebrow">JETZT</p>
-              <h2>Foundation Build</h2>
-              <p>Die erste unabhängige NEXUS-Version entsteht aus deiner V2-Vorlage.</p>
-              <div className="focus-progress"><i /><span>32%</span></div>
+              <h2>Data Core</h2>
+              <p>Projekte, Aufgaben und Wissen sind jetzt dauerhaft in NEXUS gespeichert.</p>
+              <div className="focus-progress"><i /><span>58%</span></div>
               <button onClick={() => navigate("Projekte", "/projects")}><Sparkles size={16} /> Build-Plan öffnen</button>
             </section>
 
@@ -479,20 +527,7 @@ export default function HomePage() {
         </nav>
       </section>
 
-      {captureOpen && (
-        <div className="modal-shell" role="dialog" aria-modal="true" aria-label="Schnell erfassen">
-          <button className="modal-backdrop" onClick={() => setCaptureOpen(false)} aria-label="Dialog schließen" />
-          <div className="capture-modal">
-            <button className="modal-close" onClick={() => setCaptureOpen(false)} aria-label="Schließen"><X size={18} /></button>
-            <span className="modal-icon"><Sparkles size={21} /></span>
-            <p className="eyebrow">CAPTURE CENTER</p>
-            <h2>Was möchtest du festhalten?</h2>
-            <p>Die zentrale Erfassung für Aufgaben, Ideen und Wissen folgt als nächster Build-Schritt.</p>
-            <div className="capture-options"><span><ListTodo size={16} /> Aufgabe</span><span><BookOpen size={16} /> Notiz</span><span><FolderKanban size={16} /> Projekt</span></div>
-            <button className="primary-button" onClick={() => setCaptureOpen(false)}><Check size={17} /> Verstanden</button>
-          </div>
-        </div>
-      )}
+      <CaptureCenter key={`dashboard-${captureOpen}`} open={captureOpen} onClose={() => setCaptureOpen(false)} />
 
       {notice && <div className="toast"><Check size={16} />{notice}</div>}
     </main>

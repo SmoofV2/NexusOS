@@ -15,13 +15,16 @@ import {
   Plus,
   Search,
   Settings,
-  Sparkles,
   TimerReset,
   WalletCards,
-  X,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import {
+  CaptureCenter,
+  type CaptureType,
+  NEXUS_CAPTURE_EVENT,
+} from "./CaptureCenter";
 
 export type SectionId =
   | "overview"
@@ -67,6 +70,7 @@ export function NexusShell({
   });
   const [mobileMenu, setMobileMenu] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureType, setCaptureType] = useState<CaptureType>("task");
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -83,6 +87,16 @@ export function NexusShell({
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    function openCapture(event: Event) {
+      const requestedType = (event as CustomEvent<CaptureType>).detail;
+      setCaptureType(["task", "knowledge", "project"].includes(requestedType) ? requestedType : "task");
+      setCaptureOpen(true);
+    }
+    window.addEventListener(NEXUS_CAPTURE_EVENT, openCapture);
+    return () => window.removeEventListener(NEXUS_CAPTURE_EVENT, openCapture);
   }, []);
 
   return (
@@ -151,29 +165,13 @@ export function NexusShell({
         <nav className="mobile-nav section-mobile-nav" aria-label="Mobile Navigation">
           <a className={active === "overview" ? "active" : ""} href="/"><Home size={19} /><span>Home</span></a>
           <a className={active === "tasks" ? "active" : ""} href="/tasks"><ListTodo size={19} /><span>Aufgaben</span></a>
-          <button className="capture-nav" onClick={() => setCaptureOpen(true)}><Plus size={19} /><span>Erfassen</span></button>
+          <button className="capture-nav" onClick={() => { setCaptureType("task"); setCaptureOpen(true); }}><Plus size={19} /><span>Erfassen</span></button>
           <a className={active === "counter" ? "active" : ""} href="/counter"><Gauge size={19} /><span>Counter</span></a>
           <button onClick={() => setMobileMenu(true)}><Menu size={19} /><span>Mehr</span></button>
         </nav>
       </section>
 
-      {captureOpen && (
-        <div className="modal-shell" role="dialog" aria-modal="true" aria-label="Schnell erfassen">
-          <button className="modal-backdrop" onClick={() => setCaptureOpen(false)} aria-label="Dialog schließen" />
-          <div className="capture-modal quick-link-modal">
-            <button className="modal-close" onClick={() => setCaptureOpen(false)} aria-label="Schließen"><X size={18} /></button>
-            <span className="modal-icon"><Sparkles size={21} /></span>
-            <p className="eyebrow">CAPTURE CENTER</p>
-            <h2>Direkt zum richtigen Ort</h2>
-            <p>Wähle, was du festhalten möchtest. Der vollständige Schnellerfassungs-Editor folgt in der nächsten Datenphase.</p>
-            <div className="capture-link-list">
-              <a href="/tasks"><ListTodo size={17} /><span><strong>Neue Aufgabe</strong><small>In den Task Hub wechseln</small></span></a>
-              <a href="/knowledge"><BookOpen size={17} /><span><strong>Notiz oder Idee</strong><small>Im Knowledge Hub erfassen</small></span></a>
-              <a href="/projects"><FolderKanban size={17} /><span><strong>Projekt</strong><small>Im Work Hub anlegen</small></span></a>
-            </div>
-          </div>
-        </div>
-      )}
+      <CaptureCenter key={`${captureType}-${captureOpen}`} open={captureOpen} initialType={captureType} onClose={() => setCaptureOpen(false)} />
     </main>
   );
 }

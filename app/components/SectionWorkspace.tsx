@@ -54,6 +54,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { openNexusCapture, type CaptureType } from "./CaptureCenter";
 import { NexusShell, type SectionId } from "./NexusShell";
 
 type View = "board" | "list" | "roadmap" | "focus" | "all" | "calendar";
@@ -79,6 +80,43 @@ type PfandCounter = {
   legacyDataSourceId: string | null;
   updatedAt: string;
   events: CounterEvent[];
+};
+
+type ProjectRecord = {
+  id: string;
+  name: string;
+  area: string;
+  status: string;
+  progress: number;
+  nextStep: string;
+  dueLabel: string;
+  tone: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type TaskRecord = {
+  id: string;
+  title: string;
+  projectId: string | null;
+  projectName: string;
+  priority: string;
+  groupLabel: string;
+  dueLabel: string;
+  completed: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type KnowledgeRecord = {
+  id: string;
+  type: string;
+  title: string;
+  area: string;
+  content: string;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 const pageConfig = {
@@ -132,34 +170,11 @@ const pageConfig = {
   },
 } as const;
 
-const projects = [
-  { name: "NEXUS OS V3", area: "System", status: "Aktiv", progress: 46, next: "Mehrseiten-System veröffentlichen", due: "Heute", tone: "violet" },
-  { name: "Smartwatch Setup", area: "Devices", status: "Aktiv", progress: 64, next: "Benachrichtigungen festlegen", due: "Diese Woche", tone: "green" },
-  { name: "Home Server", area: "Infrastructure", status: "Planung", progress: 18, next: "Hardware-Entscheidung treffen", due: "Später", tone: "blue" },
-  { name: "3D Printing", area: "Maker", status: "Pausiert", progress: 28, next: "Erstes Modell auswählen", due: "Ohne Termin", tone: "orange" },
-];
-
-const tasks = [
-  { id: "task-1", title: "Mehrseiten-System abschließen", project: "NEXUS OS V3", priority: "Hoch", due: "Heute", group: "Heute" },
-  { id: "task-2", title: "Pfand-Kurzbefehl auf neue API umstellen", project: "NEXUS OS V3", priority: "Hoch", due: "Danach", group: "Heute" },
-  { id: "task-3", title: "V2-Datenfelder für Migration prüfen", project: "Migration", priority: "Mittel", due: "Diese Woche", group: "Diese Woche" },
-  { id: "task-4", title: "Home-Server Hardware vergleichen", project: "Home Server", priority: "Mittel", due: "Diese Woche", group: "Diese Woche" },
-  { id: "task-5", title: "Smartwatch Fokus-Modi testen", project: "Smartwatch Setup", priority: "Niedrig", due: "Wartet", group: "Wartet" },
-];
-
-const knowledgeItems = [
-  { type: "Entscheidung", title: "NEXUS wird plattformunabhängig", area: "System", updated: "Heute", icon: CheckCircle2 },
-  { type: "Konzept", title: "Notion V2 → V3 Datenmodell", area: "NEXUS OS", updated: "Gestern", icon: Layers3 },
-  { type: "Referenz", title: "Siri- und Shortcut-Architektur", area: "Automation", updated: "Vor 2 Tagen", icon: Link2 },
-  { type: "Idee", title: "Capture Center als universeller Eingang", area: "Workflow", updated: "Vor 3 Tagen", icon: Lightbulb },
-  { type: "Notiz", title: "Home-Server Anforderungen", area: "Infrastructure", updated: "Diese Woche", icon: FileText },
-];
-
 const systemRows = [
   { name: "NEXUS Web App", kind: "Core", status: "Online", detail: "Private Site · V3", icon: Zap },
-  { name: "D1 Counter Storage", kind: "Database", status: "Online", detail: "Dauerhafter Pfand-Verlauf", icon: Database },
+  { name: "NEXUS D1", kind: "Database", status: "Online", detail: "Projekte, Aufgaben, Wissen & Counter", icon: Database },
   { name: "Notion V2", kind: "Legacy", status: "Verbunden", detail: "Vorlage und Übergangsquelle", icon: Layers3 },
-  { name: "Apple Kurzbefehle", kind: "Automation", status: "Bereit", detail: "Pfand dazu", icon: Bot },
+  { name: "Apple Kurzbefehle", kind: "Automation", status: "Übergang", detail: "Pfand dazu · NEXUS-Anbindung offen", icon: Bot },
   { name: "Data Jar", kind: "Legacy", status: "Führend", detail: "Pfand-Source-of-Truth im Übergang", icon: Cloud },
   { name: "Home Server", kind: "Hosting", status: "Geplant", detail: "Spätere Selbstverwaltung", icon: Server },
 ];
@@ -175,7 +190,7 @@ function eventTime(value: string) {
   return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function PageIntro({ section, action }: { section: keyof typeof pageConfig; action?: string }) {
+function PageIntro({ section, action }: { section: keyof typeof pageConfig; action?: { label: string; type: CaptureType } }) {
   const config = pageConfig[section];
   const Icon = config.icon;
   return (
@@ -186,7 +201,7 @@ function PageIntro({ section, action }: { section: keyof typeof pageConfig; acti
           <span className="module-page-icon"><Icon size={24} /></span>
           <div><p className="eyebrow">{config.eyebrow}</p><h1>{config.title}</h1><p>{config.description}</p></div>
         </div>
-        {action && <button className="primary-button module-primary"><Plus size={17} />{action}</button>}
+        {action && <button className="primary-button module-primary" onClick={() => openNexusCapture(action.type)}><Plus size={17} />{action.label}</button>}
       </header>
     </>
   );
@@ -207,15 +222,38 @@ function StatStrip({ items }: { items: Array<{ label: string; value: string; det
 
 function ProjectsPage() {
   const [view, setView] = useState<View>("board");
-  const active = projects.filter((project) => project.status === "Aktiv");
+  const [projectItems, setProjectItems] = useState<ProjectRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/projects")
+      .then(async (response) => {
+        const data = await response.json() as { projects?: ProjectRecord[]; error?: string };
+        if (!response.ok || !data.projects) throw new Error(data.error || "Projekte nicht verfügbar");
+        if (!cancelled) setProjectItems(data.projects);
+      })
+      .catch((requestError) => !cancelled && setError(requestError instanceof Error ? requestError.message : "Projekte nicht verfügbar"))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, []);
+
+  const active = projectItems.filter((project) => project.status === "Aktiv");
+  const planning = projectItems.filter((project) => project.status === "Planung");
+  const paused = projectItems.filter((project) => project.status === "Pausiert");
+  const average = projectItems.length
+    ? Math.round(projectItems.reduce((sum, project) => sum + project.progress, 0) / projectItems.length)
+    : 0;
+
   return (
     <>
-      <PageIntro section="projects" action="Projekt" />
+      <PageIntro section="projects" action={{ label: "Projekt", type: "project" }} />
       <StatStrip items={[
-        { label: "Aktiv", value: "2", detail: "Mit nächstem Schritt", icon: Target },
-        { label: "Planung", value: "1", detail: "Noch ohne Start", icon: CalendarDays },
-        { label: "Pausiert", value: "1", detail: "Bewusst geparkt", icon: Archive },
-        { label: "Ø Fortschritt", value: "39%", detail: "Über alle Projekte", icon: TrendingUp },
+        { label: "Aktiv", value: `${active.length}`, detail: "Mit nächstem Schritt", icon: Target },
+        { label: "Planung", value: `${planning.length}`, detail: "Noch ohne Start", icon: CalendarDays },
+        { label: "Pausiert", value: `${paused.length}`, detail: "Bewusst geparkt", icon: Archive },
+        { label: "Ø Fortschritt", value: `${average}%`, detail: "Über alle Projekte", icon: TrendingUp },
       ]} />
       <div className="module-toolbar">
         <div className="view-switcher">
@@ -226,42 +264,45 @@ function ProjectsPage() {
         <div className="toolbar-actions"><button><Filter size={14} />Filter</button><button><Search size={14} />Suchen</button><button><MoreHorizontal size={15} /></button></div>
       </div>
 
-      {view === "board" && (
+      {loading && <div className="module-empty large"><RotateCcw className="spinner-icon" size={24} /><strong>Projekte werden geladen</strong></div>}
+      {error && <div className="module-empty large"><Archive size={24} /><strong>Projekte nicht verfügbar</strong><p>{error}</p></div>}
+
+      {!loading && !error && view === "board" && (
         <section className="project-board-full">
-          {[{ title: "Aktiv", items: active, tone: "green" }, { title: "Planung", items: projects.filter((p) => p.status === "Planung"), tone: "blue" }, { title: "Pausiert", items: projects.filter((p) => p.status === "Pausiert"), tone: "orange" }].map((column) => (
+          {[{ title: "Aktiv", items: active, tone: "green" }, { title: "Planung", items: planning, tone: "blue" }, { title: "Pausiert", items: paused, tone: "orange" }].map((column) => (
             <div className="board-column" key={column.title}>
-              <div className="board-column-head"><span className={`column-dot ${column.tone}`} /> <strong>{column.title}</strong><small>{column.items.length}</small><button><Plus size={14} /></button></div>
+              <div className="board-column-head"><span className={`column-dot ${column.tone}`} /> <strong>{column.title}</strong><small>{column.items.length}</small><button onClick={() => openNexusCapture("project")} aria-label={`Projekt in ${column.title} anlegen`}><Plus size={14} /></button></div>
               <div className="board-cards">
                 {column.items.map((project) => (
-                  <article className={`module-project-card project-${project.tone}`} key={project.name}>
+                  <article className={`module-project-card project-${project.tone}`} key={project.id}>
                     <div><span>{project.area}</span><button><MoreHorizontal size={15} /></button></div>
                     <h3>{project.name}</h3>
-                    <p><Target size={13} />{project.next}</p>
+                    <p><Target size={13} />{project.nextStep}</p>
                     <div className="module-progress"><i style={{ width: `${project.progress}%` }} /></div>
-                    <footer><span>{project.progress}%</span><small><Clock3 size={11} />{project.due}</small></footer>
+                    <footer><span>{project.progress}%</span><small><Clock3 size={11} />{project.dueLabel}</small></footer>
                   </article>
                 ))}
-                <button className="board-add"><Plus size={15} />Projekt hinzufügen</button>
+                <button className="board-add" onClick={() => openNexusCapture("project")}><Plus size={15} />Projekt hinzufügen</button>
               </div>
             </div>
           ))}
         </section>
       )}
 
-      {view === "list" && (
+      {!loading && !error && view === "list" && (
         <section className="module-table-card">
           <div className="module-table-head project-table"><span>Projekt</span><span>Bereich</span><span>Status</span><span>Fortschritt</span><span>Nächster Schritt</span></div>
-          {projects.map((project) => (
-            <div className="module-table-row project-table" key={project.name}><strong>{project.name}</strong><span>{project.area}</span><span><i className={`status-pill status-${project.status.toLowerCase()}`}>{project.status}</i></span><span>{project.progress}%</span><span>{project.next}</span></div>
+          {projectItems.map((project) => (
+            <div className="module-table-row project-table" key={project.id}><strong>{project.name}</strong><span>{project.area}</span><span><i className={`status-pill status-${project.status.toLowerCase()}`}>{project.status}</i></span><span>{project.progress}%</span><span>{project.nextStep}</span></div>
           ))}
         </section>
       )}
 
-      {view === "roadmap" && (
+      {!loading && !error && view === "roadmap" && (
         <section className="roadmap-view">
           <div className="roadmap-months"><span>August</span><span>September</span><span>Oktober</span></div>
-          {projects.map((project, index) => (
-            <div className="roadmap-row" key={project.name}><strong>{project.name}</strong><div><i className={`roadmap-bar road-${project.tone}`} style={{ left: `${index * 11}%`, width: `${26 + project.progress / 3}%` }}>{project.progress}%</i></div></div>
+          {projectItems.map((project, index) => (
+            <div className="roadmap-row" key={project.id}><strong>{project.name}</strong><div><i className={`roadmap-bar road-${project.tone}`} style={{ left: `${index * 11}%`, width: `${26 + project.progress / 3}%` }}>{project.progress}%</i></div></div>
           ))}
         </section>
       )}
@@ -271,18 +312,58 @@ function ProjectsPage() {
 
 function TasksPage() {
   const [view, setView] = useState<View>("focus");
-  const [completed, setCompleted] = useState<string[]>([]);
-  function toggleTask(id: string) {
-    setCompleted((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const [taskItems, setTaskItems] = useState<TaskRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/tasks")
+      .then(async (response) => {
+        const data = await response.json() as { tasks?: TaskRecord[]; error?: string };
+        if (!response.ok || !data.tasks) throw new Error(data.error || "Aufgaben nicht verfügbar");
+        if (!cancelled) setTaskItems(data.tasks);
+      })
+      .catch((requestError) => !cancelled && setError(requestError instanceof Error ? requestError.message : "Aufgaben nicht verfügbar"))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, []);
+
+  async function toggleTask(task: TaskRecord) {
+    if (saving.includes(task.id)) return;
+    const completed = !task.completed;
+    setSaving((current) => [...current, task.id]);
+    setTaskItems((current) => current.map((item) => item.id === task.id ? { ...item, completed } : item));
+    setError("");
+    try {
+      const response = await fetch("/api/tasks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: task.id, completed }),
+      });
+      const data = await response.json() as { task?: TaskRecord; error?: string };
+      if (!response.ok || !data.task) throw new Error(data.error || "Aufgabe konnte nicht aktualisiert werden");
+      setTaskItems((current) => current.map((item) => item.id === task.id ? data.task as TaskRecord : item));
+    } catch (requestError) {
+      setTaskItems((current) => current.map((item) => item.id === task.id ? task : item));
+      setError(requestError instanceof Error ? requestError.message : "Aufgabe konnte nicht aktualisiert werden");
+    } finally {
+      setSaving((current) => current.filter((id) => id !== task.id));
+    }
   }
+
+  const completedCount = taskItems.filter((task) => task.completed).length;
+  const groupCount = (group: string) => taskItems.filter((task) => task.groupLabel === group && !task.completed).length;
+
   return (
     <>
-      <PageIntro section="tasks" action="Aufgabe" />
+      <PageIntro section="tasks" action={{ label: "Aufgabe", type: "task" }} />
       <StatStrip items={[
-        { label: "Heute", value: "2", detail: "Beide wichtig", icon: Target, tone: "accent" },
-        { label: "Diese Woche", value: "2", detail: "Danach einplanen", icon: CalendarDays },
-        { label: "Wartet", value: "1", detail: "Kein aktiver Block", icon: Clock3 },
-        { label: "Erledigt", value: `${completed.length}`, detail: "In dieser Ansicht", icon: CheckCircle2, tone: "green" },
+        { label: "Heute", value: `${groupCount("Heute")}`, detail: "Aktuelle nächste Schritte", icon: Target, tone: "accent" },
+        { label: "Diese Woche", value: `${groupCount("Diese Woche")}`, detail: "Danach einplanen", icon: CalendarDays },
+        { label: "Wartet", value: `${groupCount("Wartet")}`, detail: "Kein aktiver Block", icon: Clock3 },
+        { label: "Erledigt", value: `${completedCount}`, detail: "Dauerhaft gespeichert", icon: CheckCircle2, tone: "green" },
       ]} />
       <div className="module-toolbar">
         <div className="view-switcher">
@@ -293,18 +374,21 @@ function TasksPage() {
         <div className="toolbar-actions"><button><Filter size={14} />Filter</button><button><MoreHorizontal size={15} /></button></div>
       </div>
 
-      {view !== "calendar" ? (
+      {loading && <div className="module-empty large"><RotateCcw className="spinner-icon" size={24} /><strong>Aufgaben werden geladen</strong></div>}
+      {error && <p className="module-hint module-error"><ShieldCheck size={14} />{error}</p>}
+
+      {!loading && view !== "calendar" ? (
         <section className="tasks-workspace">
           <div className="task-groups">
             {(view === "focus" ? ["Heute", "Diese Woche"] : ["Heute", "Diese Woche", "Wartet"]).map((group) => (
               <article className="task-group-card" key={group}>
-                <header><span className={`task-group-dot group-${group.replace(" ", "-").toLowerCase()}`} /><strong>{group}</strong><small>{tasks.filter((task) => task.group === group).length}</small><button><Plus size={14} /></button></header>
-                {tasks.filter((task) => task.group === group).map((task) => (
-                  <div className={completed.includes(task.id) ? "full-task-row completed" : "full-task-row"} key={task.id}>
-                    <button className="full-task-check" onClick={() => toggleTask(task.id)} aria-label={`${task.title} als erledigt markieren`}>{completed.includes(task.id) && <Check size={12} />}</button>
-                    <span><strong>{task.title}</strong><small>{task.project}</small></span>
+                <header><span className={`task-group-dot group-${group.replace(" ", "-").toLowerCase()}`} /><strong>{group}</strong><small>{taskItems.filter((task) => task.groupLabel === group).length}</small><button onClick={() => openNexusCapture("task")} aria-label={`Aufgabe für ${group} anlegen`}><Plus size={14} /></button></header>
+                {taskItems.filter((task) => task.groupLabel === group).map((task) => (
+                  <div className={task.completed ? "full-task-row completed" : "full-task-row"} key={task.id}>
+                    <button className="full-task-check" disabled={saving.includes(task.id)} onClick={() => toggleTask(task)} aria-label={`${task.title} als ${task.completed ? "offen" : "erledigt"} markieren`}>{task.completed && <Check size={12} />}</button>
+                    <span><strong>{task.title}</strong><small>{task.projectName}</small></span>
                     <i className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</i>
-                    <time>{task.due}</time>
+                    <time>{task.dueLabel}</time>
                     <button className="task-more"><MoreHorizontal size={15} /></button>
                   </div>
                 ))}
@@ -313,16 +397,16 @@ function TasksPage() {
           </div>
           <aside className="task-focus-side">
             <p className="eyebrow">FOKUSREGEL</p><h3>Nur der nächste Schritt zählt.</h3><p>Aufgaben gehören zu einem Projekt oder einem Bereich. Alles andere landet zuerst im Capture Center.</p>
-            <div className="focus-rule"><Target size={18} /><span><strong>Heute maximal 3</strong><small>Aktuell sind 2 geplant</small></span></div>
+            <div className="focus-rule"><Target size={18} /><span><strong>Heute maximal 3</strong><small>Aktuell sind {groupCount("Heute")} offen</small></span></div>
             <div className="focus-rule"><Inbox size={18} /><span><strong>Inbox auf null</strong><small>Capture täglich sortieren</small></span></div>
           </aside>
         </section>
-      ) : (
+      ) : !loading ? (
         <section className="task-calendar">
           {["Mo 10", "Di 11", "Mi 12", "Do 13", "Fr 14", "Sa 15", "So 16"].map((day, index) => <div key={day}><strong>{day}</strong>{index === 1 && <span>NEXUS Seiten</span>}{index === 3 && <span>Shortcut API</span>}{index === 4 && <span>Weekly Review</span>}</div>)}
         </section>
-      )}
-      <p className="module-hint"><ShieldCheck size={14} />Das Abhaken ist in dieser Strukturvorschau lokal. Die dauerhafte Task-Datenbank folgt mit der V2-Migration.</p>
+      ) : null}
+      <p className="module-hint"><ShieldCheck size={14} />Neue Aufgaben und ihr Erledigt-Status werden jetzt dauerhaft in NEXUS gespeichert.</p>
     </>
   );
 }
@@ -404,25 +488,51 @@ function CounterPage() {
 
 function KnowledgePage() {
   const [query, setQuery] = useState("");
-  const filtered = knowledgeItems.filter((item) => `${item.title} ${item.type} ${item.area}`.toLowerCase().includes(query.toLowerCase()));
+  const [items, setItems] = useState<KnowledgeRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/knowledge")
+      .then(async (response) => {
+        const data = await response.json() as { items?: KnowledgeRecord[]; error?: string };
+        if (!response.ok || !data.items) throw new Error(data.error || "Wissen nicht verfügbar");
+        if (!cancelled) setItems(data.items);
+      })
+      .catch((requestError) => !cancelled && setError(requestError instanceof Error ? requestError.message : "Wissen nicht verfügbar"))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, []);
+
+  const filtered = items.filter((item) => `${item.title} ${item.type} ${item.area} ${item.content}`.toLowerCase().includes(query.toLowerCase()));
+  const pinned = items.find((item) => item.pinned);
+  const areaCounts = Array.from(items.reduce((areas, item) => areas.set(item.area, (areas.get(item.area) ?? 0) + 1), new Map<string, number>())).slice(0, 4);
+  const iconFor = (type: string) => type === "Entscheidung" ? CheckCircle2 : type === "Idee" ? Lightbulb : type === "Referenz" ? Link2 : type === "Konzept" ? Layers3 : FileText;
+
   return (
     <>
-      <PageIntro section="knowledge" action="Eintrag" />
+      <PageIntro section="knowledge" action={{ label: "Eintrag", type: "knowledge" }} />
       <section className="knowledge-layout">
         <div>
           <div className="knowledge-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Wissen, Entscheidungen und Ideen durchsuchen …" /></div>
           <div className="knowledge-type-grid">
-            {[{ label: "Entscheidungen", count: 8, icon: CheckCircle2 }, { label: "Ideen", count: 14, icon: Lightbulb }, { label: "Referenzen", count: 21, icon: Link2 }, { label: "Notizen", count: 32, icon: FileText }].map((type) => <article key={type.label}><span><type.icon size={18} /></span><strong>{type.count}</strong><p>{type.label}</p></article>)}
+            {[{ label: "Entscheidungen", type: "Entscheidung", icon: CheckCircle2 }, { label: "Ideen", type: "Idee", icon: Lightbulb }, { label: "Referenzen", type: "Referenz", icon: Link2 }, { label: "Notizen", type: "Notiz", icon: FileText }].map((entry) => <article key={entry.label}><span><entry.icon size={18} /></span><strong>{items.filter((item) => item.type === entry.type).length}</strong><p>{entry.label}</p></article>)}
           </div>
           <section className="module-table-card knowledge-list-card">
             <div className="module-card-title"><div><p className="eyebrow">BIBLIOTHEK</p><h2>Zuletzt bearbeitet</h2></div><button><Filter size={14} />Alle Typen</button></div>
-            {filtered.map((item) => <div className="knowledge-row" key={item.title}><span><item.icon size={17} /></span><span><strong>{item.title}</strong><small>{item.type}</small></span><i><Tag size={11} />{item.area}</i><time>{item.updated}</time><button><MoreHorizontal size={15} /></button></div>)}
-            {!filtered.length && <div className="module-empty"><Search size={24} /><strong>Kein Treffer</strong><p>Versuche einen anderen Suchbegriff.</p></div>}
+            {loading && <div className="module-empty"><RotateCcw className="spinner-icon" size={24} /><strong>Wissen wird geladen</strong></div>}
+            {!loading && filtered.map((item) => {
+              const ItemIcon = iconFor(item.type);
+              return <div className="knowledge-row" key={item.id}><span><ItemIcon size={17} /></span><span><strong>{item.title}</strong><small>{item.type}</small></span><i><Tag size={11} />{item.area}</i><time>{eventTime(item.updatedAt)}</time><button><MoreHorizontal size={15} /></button></div>;
+            })}
+            {!loading && !filtered.length && <div className="module-empty"><Search size={24} /><strong>Kein Treffer</strong><p>Versuche einen anderen Suchbegriff.</p></div>}
+            {error && <p className="module-hint module-error"><ShieldCheck size={14} />{error}</p>}
           </section>
         </div>
         <aside className="knowledge-side">
-          <article className="pinned-note"><span><Sparkles size={18} /></span><p className="eyebrow">ANGEHEFTET</p><h3>NEXUS Prinzip</h3><blockquote>„Ein Ort für jedes Ding — und ein klarer nächster Schritt für jedes aktive Projekt.“</blockquote><small>Systementscheidung · Heute</small></article>
-          <article className="knowledge-collections"><p className="eyebrow">SAMMLUNGEN</p><h3>Nach Bereich</h3>{["NEXUS OS", "Automation", "Infrastructure", "Persönlich"].map((area, index) => <div key={area}><span><FolderKanban size={14} />{area}</span><small>{[12, 9, 7, 18][index]}</small></div>)}</article>
+          <article className="pinned-note"><span><Sparkles size={18} /></span><p className="eyebrow">ANGEHEFTET</p><h3>{pinned?.title ?? "NEXUS Prinzip"}</h3><blockquote>„{pinned?.content || "Ein Ort für jedes Ding — und ein klarer nächster Schritt für jedes aktive Projekt."}“</blockquote><small>{pinned?.type ?? "Systementscheidung"} · {pinned ? eventTime(pinned.updatedAt) : "Heute"}</small></article>
+          <article className="knowledge-collections"><p className="eyebrow">SAMMLUNGEN</p><h3>Nach Bereich</h3>{areaCounts.map(([area, count]) => <div key={area}><span><FolderKanban size={14} />{area}</span><small>{count}</small></div>)}</article>
         </aside>
       </section>
     </>
@@ -451,7 +561,7 @@ function FinancePage() {
 
   return (
     <>
-      <PageIntro section="finance" action="Eintrag" />
+      <PageIntro section="finance" />
       <div className="finance-callout"><ShieldCheck size={19} /><span><strong>Finanzen bleiben getrennt von Countern.</strong><small>Pfand liefert einen messbaren Wert, ist aber kein Sparprojekt. Deshalb erscheint es hier nur als Wertquelle.</small></span><a href="/counter">Counter öffnen <ChevronRight size={14} /></a></div>
       <StatStrip items={[
         { label: "Verbundene Konten", value: "0", detail: "Noch nicht eingerichtet", icon: WalletCards },
@@ -486,7 +596,7 @@ function ReviewPage() {
   ];
   return (
     <>
-      <PageIntro section="review" action="Review starten" />
+      <PageIntro section="review" />
       <StatStrip items={[
         { label: "Weekly Review", value: "Freitag", detail: "18:00 Uhr", icon: CalendarDays, tone: "accent" },
         { label: "Schritte", value: "5", detail: "In logischer Reihenfolge", icon: ListChecks },
@@ -512,11 +622,11 @@ function ReviewPage() {
 function SystemsPage() {
   return (
     <>
-      <PageIntro section="systems" action="Verbindung" />
+      <PageIntro section="systems" />
       <StatStrip items={[
         { label: "Gesundheit", value: "98%", detail: "Alle Kerndienste stabil", icon: Activity, tone: "green" },
-        { label: "Online", value: "3", detail: "App, Datenbank, Notion", icon: Zap },
-        { label: "Übergang", value: "2", detail: "Shortcuts und Data Jar", icon: RotateCcw, tone: "accent" },
+        { label: "Dauerhaft", value: "4", detail: "Projekte, Tasks, Wissen, Counter", icon: Database },
+        { label: "Übergang", value: "3", detail: "Notion, Shortcuts und Data Jar", icon: RotateCcw, tone: "accent" },
         { label: "Geplant", value: "1", detail: "Home Server", icon: Server },
       ]} />
       <section className="systems-layout">
@@ -525,7 +635,7 @@ function SystemsPage() {
           <div className="module-table-head systems-table"><span>System</span><span>Typ</span><span>Status</span><span>Aufgabe</span></div>
           {systemRows.map((system) => <div className="module-table-row systems-table" key={system.name}><span className="system-name"><i><system.icon size={15} /></i><strong>{system.name}</strong></span><span>{system.kind}</span><span><i className={`system-status system-${system.status.toLowerCase()}`}>{system.status}</i></span><span>{system.detail}</span></div>)}
         </article>
-        <aside className="system-health-card"><div className="system-health-ring"><span><strong>98</strong><small>%</small></span></div><p className="eyebrow">SYSTEM HEALTH</p><h3>Stabil</h3><p>App und Counter-Speicher reagieren normal. Der Notion/Data-Jar-Übergang ist bewusst sichtbar.</p><div><span><i />App</span><strong>Online</strong></div><div><span><i />Datenbank</span><strong>Gesichert</strong></div><div><span><i className="warn" />Shortcut</span><strong>Umstellung offen</strong></div></aside>
+        <aside className="system-health-card"><div className="system-health-ring"><span><strong>98</strong><small>%</small></span></div><p className="eyebrow">SYSTEM HEALTH</p><h3>Stabil</h3><p>App und NEXUS-Datenkern reagieren normal. Der Notion/Data-Jar-Übergang ist bewusst sichtbar.</p><div><span><i />App</span><strong>Online</strong></div><div><span><i />Datenkern</span><strong>Gesichert</strong></div><div><span><i className="warn" />Shortcut</span><strong>Umstellung offen</strong></div></aside>
       </section>
       <section className="system-principles"><article><ShieldCheck size={19} /><span><strong>Private by default</strong><small>Die Site ist nur für dich freigegeben.</small></span></article><article><Database size={19} /><span><strong>Portables Datenmodell</strong><small>D1 jetzt, später auf Postgres übertragbar.</small></span></article><article><HardDrive size={19} /><span><strong>Home-Server-fähig</strong><small>Hosting bleibt als späterer Schritt geplant.</small></span></article></section>
     </>
@@ -540,7 +650,7 @@ function SettingsPage() {
         <nav className="settings-nav"><strong>Einstellungen</strong><button className="active"><Sparkles size={15} />Darstellung</button><button><Database size={15} />Daten & Migration</button><button><Bot size={15} />Automationen</button><button><ShieldCheck size={15} />Sicherheit</button><button><Archive size={15} />Archiv & Backup</button></nav>
         <div className="settings-content">
           <article className="settings-card"><div><span><Sparkles size={18} /></span><p><strong>Darstellung</strong><small>Dein Farbschema wird direkt über die drei Punkte oben rechts gewählt und auf diesem Gerät gespeichert.</small></p></div><div className="settings-theme-preview"><i className="preview-violet" /><i className="preview-blue" /><i className="preview-green" /></div></article>
-          <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Neuer Counter-Verlauf</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Pfand im Übergang</small></span><i className="warning">Führend</i></p><p><span><strong>Notion V2</strong><small>Vorlage für Migration</small></span><i>Verbunden</i></p></div></article>
+          <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Projekte, Aufgaben, Wissen und Counter</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Pfand im Übergang</small></span><i className="warning">Führend</i></p><p><span><strong>Notion V2</strong><small>Vorlage für Migration</small></span><i>Verbunden</i></p></div></article>
           <article className="settings-card"><div><span><LockKeyhole size={18} /></span><p><strong>Privatsphäre</strong><small>NEXUS ist derzeit als private Site veröffentlicht.</small></p></div><div className="privacy-state"><ShieldCheck size={20} /><span><strong>Nur Marco</strong><small>Keine öffentliche Freigabe und keine Gruppen.</small></span></div></article>
           <article className="settings-card"><div><span><Archive size={18} /></span><p><strong>Backup & Wiederherstellung</strong><small>Versionsstände werden bei jeder Veröffentlichung gespeichert. Ein vollständiger Datenexport folgt mit der Migration.</small></p></div><button className="settings-secondary">Versionsverlauf ansehen</button></article>
         </div>

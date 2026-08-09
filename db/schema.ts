@@ -43,3 +43,54 @@ export const counterEvents = sqliteTable(
     ),
   ],
 );
+
+export const projects = sqliteTable(
+  "projects",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    area: text("area").notNull(),
+    status: text("status").notNull().default("Planung"),
+    progress: integer("progress").notNull().default(0),
+    nextStep: text("next_step").notNull().default("Nächsten Schritt festlegen"),
+    dueLabel: text("due_label").notNull().default("Ohne Termin"),
+    tone: text("tone").notNull().default("violet"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("idx_projects_status_updated").on(table.status, table.updatedAt)],
+);
+
+export const tasks = sqliteTable(
+  "tasks",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    projectId: text("project_id").references(() => projects.id),
+    priority: text("priority").notNull().default("Mittel"),
+    groupLabel: text("group_label").notNull().default("Heute"),
+    dueLabel: text("due_label").notNull().default("Heute"),
+    completed: integer("completed", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("idx_tasks_completed_group").on(table.completed, table.groupLabel)],
+);
+
+export const knowledgeItems = sqliteTable(
+  "knowledge_items",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull().default("Notiz"),
+    title: text("title").notNull(),
+    area: text("area").notNull().default("Allgemein"),
+    content: text("content").notNull().default(""),
+    pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    index("idx_knowledge_updated").on(table.updatedAt),
+    index("idx_knowledge_type").on(table.type),
+  ],
+);
