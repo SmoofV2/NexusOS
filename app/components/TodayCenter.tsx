@@ -13,7 +13,6 @@ import {
   RotateCcw,
   ShieldCheck,
   Target,
-  TimerReset,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { openNexusCapture } from "./CaptureCenter";
@@ -32,6 +31,18 @@ type TaskRecord = {
   updatedAt: string;
 };
 
+type CalendarRecord = {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  allDay: boolean;
+  eventType: string;
+  projectName: string | null;
+};
+
 function longDate(date: Date) {
   return new Intl.DateTimeFormat("de-DE", {
     weekday: "long",
@@ -41,8 +52,18 @@ function longDate(date: Date) {
   }).format(date);
 }
 
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function dateFromEvent(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "short" }).format(new Date(year, month - 1, day));
+}
+
 export function TodayCenter() {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState<string[]>([]);
@@ -55,16 +76,29 @@ export function TodayCenter() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/tasks")
-      .then(async (response) => {
+    const rangeStart = localDateKey(now);
+    const rangeEnd = localDateKey(weekDays[6]);
+    Promise.all([
+      fetch("/api/tasks").then(async (response) => {
         const data = await response.json() as { tasks?: TaskRecord[]; error?: string };
         if (!response.ok || !data.tasks) throw new Error(data.error || "Aufgaben nicht verfügbar");
-        if (!cancelled) setTasks(data.tasks);
+        return data.tasks;
+      }),
+      fetch(`/api/calendar?start=${rangeStart}&end=${rangeEnd}`).then(async (response) => {
+        const data = await response.json() as { events?: CalendarRecord[] };
+        return response.ok ? data.events ?? [] : [];
+      }),
+    ])
+      .then(([loadedTasks, loadedEvents]) => {
+        if (!cancelled) {
+          setTasks(loadedTasks);
+          setCalendarEvents(loadedEvents);
+        }
       })
       .catch((requestError) => !cancelled && setError(requestError instanceof Error ? requestError.message : "Aufgaben nicht verfügbar"))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, []);
+  }, [now, weekDays]);
 
   async function toggleTask(task: TaskRecord) {
     if (saving.includes(task.id)) return;
@@ -95,6 +129,8 @@ export function TodayCenter() {
   const completedToday = tasks.filter((task) => task.groupLabel === "Heute" && task.completed).length;
   const focusTasks = todayTasks.slice(0, 3);
   const focusPercent = Math.min(100, Math.round((focusTasks.length / 3) * 100));
+  const todayKey = localDateKey(now);
+  const weekCalendarEvents = calendarEvents.filter((event) => event.endDate >= todayKey);
 
   return (
     <NexusShell active="today">
@@ -110,7 +146,7 @@ export function TodayCenter() {
 
         <section className="module-stat-strip">
           <article className="stat-accent"><span><Target size={17} /></span><div><small>Heute offen</small><strong>{todayTasks.length}</strong><p>Maximal drei im Fokus</p></div></article>
-          <article><span><CalendarDays size={17} /></span><div><small>Diese Woche</small><strong>{weekTasks.length}</strong><p>Noch ohne genauen Tag</p></div></article>
+          <article><span><CalendarDays size={17} /></span><div><small>Termine</small><strong>{weekCalendarEvents.length}</strong><p>In den nächsten sieben Tagen</p></div></article>
           <article><span><Clock3 size={17} /></span><div><small>Wartet</small><strong>{waitingTasks.length}</strong><p>Bewusst geparkt</p></div></article>
           <article className="stat-green"><span><CheckCircle2 size={17} /></span><div><small>Heute erledigt</small><strong>{completedToday}</strong><p>Dauerhaft gespeichert</p></div></article>
         </section>
@@ -136,15 +172,16 @@ export function TodayCenter() {
             <div><span>01</span><p><strong>Sammeln</strong><small>Neue Gedanken direkt erfassen</small></p></div>
             <div><span>02</span><p><strong>Fokussieren</strong><small>Höchstens drei Aufgaben wählen</small></p></div>
             <div><span>03</span><p><strong>Abschließen</strong><small>Am Abend kurz aufräumen</small></p></div>
-            <a href="/review"><TimerReset size={15} />Weekly Review öffnen</a>
+            <a href="/calendar"><CalendarDays size={15} />Kalender öffnen</a>
           </aside>
         </section>
 
         <section className="week-center">
           <div className="module-card-title"><div><p className="eyebrow">WOCHENBLICK</p><h2>Die nächsten sieben Tage</h2></div><a href="/tasks">Alle Aufgaben <ChevronRight size={14} /></a></div>
           <div className="week-day-strip">
-            {weekDays.map((day, index) => <div className={index === 0 ? "active" : ""} key={day.toISOString()}><small>{new Intl.DateTimeFormat("de-DE", { weekday: "short" }).format(day)}</small><strong>{day.getDate()}</strong><span>{index === 0 ? `${todayTasks.length} offen` : "frei planbar"}</span></div>)}
+            {weekDays.map((day, index) => { const key = localDateKey(day); const dayEvents = calendarEvents.filter((event) => event.startDate <= key && event.endDate >= key); return <div className={index === 0 ? "active" : ""} key={day.toISOString()}><small>{new Intl.DateTimeFormat("de-DE", { weekday: "short" }).format(day)}</small><strong>{day.getDate()}</strong><span>{dayEvents.length ? `${dayEvents.length} Termin${dayEvents.length === 1 ? "" : "e"}` : index === 0 ? `${todayTasks.length} offen` : "frei planbar"}</span></div>; })}
           </div>
+          <div className="today-calendar-preview"><header><div><p className="eyebrow">EXAKTE TERMINE</p><h3>Was zeitlich feststeht</h3></div><a href="/calendar">Kalender <ChevronRight size={13} /></a></header>{weekCalendarEvents.length ? <div>{weekCalendarEvents.slice(0, 3).map((event) => <a href="/calendar" key={event.id}><span><strong>{dateFromEvent(event.startDate)}</strong><small>{event.allDay ? "Ganztägig" : `${event.startTime}–${event.endTime}`}</small></span><p><strong>{event.title}</strong><small>{event.eventType}{event.projectName ? ` · ${event.projectName}` : ""}</small></p><ChevronRight size={13} /></a>)}</div> : <p className="today-calendar-empty"><CalendarDays size={17} />Noch keine festen Termine in den nächsten sieben Tagen.<a href="/calendar">Termin anlegen</a></p>}</div>
           <div className="week-plan-grid">
             <article><span><Target size={17} /></span><div><small>HEUTE</small><strong>{todayTasks.length ? `${todayTasks.length} konkrete Schritte` : "Kein offener Schritt"}</strong><p>Heute bleibt bewusst auf höchstens drei Fokus-Aufgaben begrenzt.</p></div></article>
             <article><span><CalendarDays size={17} /></span><div><small>PLANUNGSPOOL</small><strong>{weekTasks.length ? `${weekTasks.length} Aufgaben einplanen` : "Wochenpool ist leer"}</strong><p>Diese Aufgaben haben noch keinen genauen Tag und werden im Review verteilt.</p></div></article>

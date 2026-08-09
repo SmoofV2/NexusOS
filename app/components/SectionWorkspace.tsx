@@ -201,6 +201,7 @@ const systemRows = [
   { name: "NEXUS Web App", kind: "Core", status: "Online", detail: "Private Site · V3", icon: Zap },
   { name: "NEXUS D1", kind: "Database", status: "Online", detail: "Projekte, Aufgaben, Wissen & Counter", icon: Database },
   { name: "Automation Center", kind: "Workflow", status: "Online", detail: "Regeln, Testläufe und Ereignisse", icon: Bot },
+  { name: "NEXUS Kalender", kind: "Planning", status: "Online", detail: "Exakte Termine und ICS-Export", icon: CalendarDays },
   { name: "Notion V2", kind: "Legacy", status: "Verbunden", detail: "Vorlage und Übergangsquelle", icon: Layers3 },
   { name: "Apple Kurzbefehle", kind: "Automation", status: "Verbunden", detail: "Pfand dazu · bestehender Sprachbefehl", icon: Bot },
   { name: "Data Jar", kind: "Counter", status: "Synchron", detail: "Führende Quelle · Abgleich über Notion", icon: Cloud },
@@ -796,7 +797,7 @@ function SystemsPage() {
       <nav className="system-submenu" aria-label="System-Untermenü"><a className="active" href="/systems" aria-current="page"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a href="/automations"><Bot size={15} />Automationen</a><a href="/changelog"><History size={15} />Changelog</a></nav>
       <StatStrip items={[
         { label: "Gesundheit", value: "98%", detail: "Alle Kerndienste stabil", icon: Activity, tone: "green" },
-        { label: "Dauerhaft", value: "5", detail: "Inklusive Automationsdaten", icon: Database },
+        { label: "Dauerhaft", value: "6", detail: "Inklusive Terminen", icon: Database },
         { label: "Übergang", value: "3", detail: "Notion, Shortcuts und Data Jar", icon: RotateCcw, tone: "accent" },
         { label: "Geplant", value: "1", detail: "Home Server", icon: Server },
       ]} />
@@ -821,7 +822,7 @@ function SettingsPage() {
         <nav className="settings-nav"><strong>Einstellungen</strong><button className="active"><Sparkles size={15} />Darstellung</button><button><Database size={15} />Daten & Migration</button><button><Bot size={15} />Automationen</button><button><ShieldCheck size={15} />Sicherheit</button><button><Archive size={15} />Archiv & Backup</button></nav>
         <div className="settings-content">
           <article className="settings-card"><div><span><Sparkles size={18} /></span><p><strong>Darstellung</strong><small>Dein Farbschema wird direkt über die drei Punkte oben rechts gewählt und auf diesem Gerät gespeichert.</small></p></div><div className="settings-theme-preview"><i className="preview-violet" /><i className="preview-blue" /><i className="preview-green" /></div></article>
-          <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Projekte, Aufgaben, Wissen und Counter-Verlauf</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Führender Pfandstand · automatisch über Notion abgeglichen</small></span><i>Synchron</i></p><p><span><strong>Notion V2</strong><small>Vorlage und Pfand-Synchronisationsbrücke</small></span><i>Verbunden</i></p></div></article>
+          <article className="settings-card"><div><span><Database size={18} /></span><p><strong>Datenquellen</strong><small>Klare Rollen statt unbemerkter Doppelpflege.</small></p></div><div className="settings-rows"><p><span><strong>NEXUS D1</strong><small>Projekte, Aufgaben, Wissen, Termine und Counter-Verlauf</small></span><i>Aktiv</i></p><p><span><strong>Data Jar</strong><small>Führender Pfandstand · automatisch über Notion abgeglichen</small></span><i>Synchron</i></p><p><span><strong>Notion V2</strong><small>Vorlage und Pfand-Synchronisationsbrücke</small></span><i>Verbunden</i></p></div></article>
           <article className="settings-card"><div><span><LockKeyhole size={18} /></span><p><strong>Privatsphäre</strong><small>NEXUS ist derzeit als private Site veröffentlicht.</small></p></div><div className="privacy-state"><ShieldCheck size={20} /><span><strong>Nur Marco</strong><small>Keine öffentliche Freigabe und keine Gruppen.</small></span></div></article>
           <article className="settings-card"><div><span><Archive size={18} /></span><p><strong>Backup & Wiederherstellung</strong><small>Vollständige Momentaufnahmen lassen sich im Backup-Center erstellen, prüfen und herunterladen.</small></p></div><a className="settings-secondary" href="/backups">Backup-Center öffnen</a></article>
         </div>
@@ -830,7 +831,7 @@ function SettingsPage() {
   );
 }
 
-export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "today" | "notifications" | "automations" | "changelog" | "backups"> }) {
+export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "today" | "calendar" | "notifications" | "automations" | "changelog" | "backups"> }) {
   return (
     <NexusShell active={section}>
       <div className="module-page">

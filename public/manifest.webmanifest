@@ -44,6 +44,11 @@
       "name": "Automationen öffnen",
       "short_name": "Automationen",
       "url": "/automations"
+    },
+    {
+      "name": "Kalender öffnen",
+      "short_name": "Kalender",
+      "url": "/calendar"
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   BookOpen,
   Boxes,
   CalendarCheck2,
+  CalendarDays,
   Command,
   FolderKanban,
   Gauge,
@@ -33,6 +34,7 @@ import { GlobalCommandCenter } from "./GlobalCommandCenter";
 export type SectionId =
   | "overview"
   | "today"
+  | "calendar"
   | "projects"
   | "tasks"
   | "counter"
@@ -57,6 +59,7 @@ const themeLabels: Record<Theme, string> = {
 const navigation = [
   { id: "overview", label: "Übersicht", href: "/", icon: Home },
   { id: "today", label: "Heute & Woche", href: "/today", icon: CalendarCheck2 },
+  { id: "calendar", label: "Kalender", href: "/calendar", icon: CalendarDays },
   { id: "projects", label: "Projekte", href: "/projects", icon: FolderKanban },
   { id: "tasks", label: "Aufgaben", href: "/tasks", icon: ListTodo },
   { id: "counter", label: "Counter", href: "/counter", icon: Gauge },

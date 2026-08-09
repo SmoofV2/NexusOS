@@ -126,6 +126,28 @@ export const projectNotes = sqliteTable(
   (table) => [index("idx_project_notes_project_updated").on(table.projectId, table.updatedAt)],
 );
 
+export const calendarEvents = sqliteTable(
+  "calendar_events",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    allDay: integer("all_day", { mode: "boolean" }).notNull().default(false),
+    eventType: text("event_type").notNull().default("Termin"),
+    projectId: text("project_id").references(() => projects.id),
+    location: text("location").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    status: text("status").notNull().default("Geplant"),
+    source: text("source").notNull().default("NEXUS"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("idx_calendar_events_start").on(table.startDate, table.startTime)],
+);
+
 export const reviewSessions = sqliteTable(
   "review_sessions",
   {

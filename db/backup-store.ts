@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { ensureAutomationStorage } from "./automation-store";
+import { ensureCalendarStorage } from "./calendar-store";
 
 export type BackupSummary = {
   id: string;
@@ -125,7 +126,7 @@ async function rows(table: string) {
 }
 
 async function buildSnapshot() {
-  const [projects, tasks, knowledgeItems, projectNotes, reviewSessions, counters, counterEvents, counterSyncState, automationRules, automationEvents] = await Promise.all([
+  const [projects, tasks, knowledgeItems, projectNotes, reviewSessions, counters, counterEvents, counterSyncState, automationRules, automationEvents, calendarEvents] = await Promise.all([
     rows("projects"),
     rows("tasks"),
     rows("knowledge_items"),
@@ -136,11 +137,12 @@ async function buildSnapshot() {
     rows("counter_sync_state"),
     rows("automation_rules"),
     rows("automation_events"),
+    rows("calendar_events"),
   ]);
   const snapshot = {
-    format: "nexus-backup-v2",
+    format: "nexus-backup-v3",
     createdAt: new Date().toISOString(),
-    data: { projects, tasks, knowledgeItems, projectNotes, reviewSessions, counters, counterEvents, counterSyncState, automationRules, automationEvents },
+    data: { projects, tasks, knowledgeItems, projectNotes, reviewSessions, counters, counterEvents, counterSyncState, automationRules, automationEvents, calendarEvents },
   };
   return {
     snapshot,
@@ -171,6 +173,7 @@ function summary(row: BackupRow): BackupSummary {
 export async function createBackup(name: string, kind = "Manuell") {
   await ensureBackupStorage();
   await ensureAutomationStorage();
+  await ensureCalendarStorage();
   const { snapshot, counts } = await buildSnapshot();
   const id = crypto.randomUUID();
   await database().prepare(`INSERT INTO backups
@@ -245,6 +248,7 @@ export async function getRestorePreview(backup: BackupDetail): Promise<RestorePr
     tableCount("counters"),
     tableCount("counter_events"),
     tableCount("automation_rules"),
+    tableCount("calendar_events"),
   ]);
   const sectionDefinitions = [
     ["projects", "Projekte", current[0]],
@@ -255,6 +259,7 @@ export async function getRestorePreview(backup: BackupDetail): Promise<RestorePr
     ["counters", "Counter", current[5]],
     ["counterEvents", "Counter-Ereignisse", current[6]],
     ["automationRules", "Automationen", current[7]],
+    ["calendarEvents", "Kalendertermine", current[8]],
   ] as const;
   const sections = sectionDefinitions.map(([key, label, currentCount]) => ({
     key,
@@ -268,6 +273,7 @@ export async function getRestorePreview(backup: BackupDetail): Promise<RestorePr
     "Gespeicherte Backups und das Wiederherstellungsprotokoll werden nicht überschrieben.",
   ];
   if (!data?.automationRules) warnings.push("Dieses ältere Backup enthält keine Automationen; die aktuellen Regeln bleiben erhalten.");
+  if (!data?.calendarEvents) warnings.push("Dieses ältere Backup enthält keinen Kalender; die aktuellen Termine bleiben erhalten.");
   return { backupId: backup.id, format, compatible, sections, warnings };
 }
 
@@ -308,6 +314,7 @@ const restoreSpecs = {
   counterSyncState: { table: "counter_sync_state", columns: ["counter_id", "source_of_truth", "transport", "external_id", "external_count", "external_created_at", "status", "message", "last_attempt_at", "last_success_at", "updated_at"] },
   automationRules: { table: "automation_rules", columns: ["id", "name", "trigger_key", "trigger_label", "action_key", "action_label", "source", "mode", "description", "enabled", "run_count", "last_run_at", "created_at", "updated_at"] },
   automationEvents: { table: "automation_events", columns: ["id", "rule_id", "status", "title", "detail", "source", "occurred_at"] },
+  calendarEvents: { table: "calendar_events", columns: ["id", "title", "start_date", "end_date", "start_time", "end_time", "all_day", "event_type", "project_id", "location", "notes", "status", "source", "created_at", "updated_at"] },
 } as const;
 
 function bindValue(value: unknown): string | number | null {
@@ -347,12 +354,14 @@ export async function restoreBackup(backupId: string) {
 
   const restoreAutomations = Boolean(data.automationRules && data.automationEvents);
   const restoreReviews = Boolean(data.reviewSessions);
+  const restoreCalendar = Boolean(data.calendarEvents);
   const deletes = [
     ...(restoreAutomations ? ["DELETE FROM automation_events", "DELETE FROM automation_rules"] : []),
     "DELETE FROM counter_events",
     "DELETE FROM counter_sync_state",
     "DELETE FROM counters",
     ...(restoreReviews ? ["DELETE FROM review_sessions"] : []),
+    ...(restoreCalendar ? ["DELETE FROM calendar_events"] : []),
     "DELETE FROM project_notes",
     "DELETE FROM tasks",
     "DELETE FROM knowledge_items",
@@ -363,6 +372,7 @@ export async function restoreBackup(backupId: string) {
   const countersForInsert = data.counters.map((record) => ({ ...record, current_count: 0 }));
   const inserts = [
     ...insertStatements("projects", data.projects),
+    ...(restoreCalendar ? insertStatements("calendarEvents", data.calendarEvents) : []),
     ...insertStatements("tasks", data.tasks),
     ...insertStatements("knowledgeItems", data.knowledgeItems),
     ...insertStatements("projectNotes", data.projectNotes),

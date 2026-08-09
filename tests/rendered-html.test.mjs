@@ -45,6 +45,7 @@ test("server-renders the NEXUS dashboard shell", async () => {
 test("server-renders every NEXUS workspace page", async () => {
   const pages = [
     ["/today", "Heute & Woche | NEXUS OS", "TODAY HUB"],
+    ["/calendar", "Kalender | NEXUS OS", "CALENDAR CENTER"],
     ["/projects", "Projekte | NEXUS OS", "WORK HUB"],
     ["/tasks", "Aufgaben | NEXUS OS", "TASK HUB"],
     ["/counter", "Counter | NEXUS OS", "COUNTER CENTER"],
@@ -74,6 +75,7 @@ test("workspace navigation uses reliable document links", async () => {
   for (const href of [
     "/",
     "/today",
+    "/calendar",
     "/projects",
     "/tasks",
     "/counter",
@@ -122,11 +124,11 @@ test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
   assert.equal(manifest.name, "NEXUS OS");
   assert.equal(manifest.display, "standalone");
   assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512"]);
-  assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url), ["/tasks", "/counter", "/review", "/automations"]);
+  assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.url), ["/tasks", "/counter", "/review", "/automations", "/calendar"]);
 });
 
 test("global command center is available across the dashboard and workspaces", async () => {
-  for (const path of ["/", "/today", "/projects", "/review", "/notifications", "/automations", "/changelog", "/settings"]) {
+  for (const path of ["/", "/today", "/calendar", "/projects", "/review", "/notifications", "/automations", "/changelog", "/settings"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
     const html = await response.text();
@@ -143,8 +145,19 @@ test("changelog documents the latest NEXUS work", async () => {
   assert.match(html, /Mitteilungszentrale/i);
   assert.match(html, /Automations-Zentrale/i);
   assert.match(html, /Geschützte Backup-Wiederherstellung/i);
+  assert.match(html, /NEXUS Kalender &amp; exakte Termine/i);
   assert.match(html, /Heute &amp; Woche plus Changelog/i);
   assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
+});
+
+test("calendar center exposes exact dates and portable export", async () => {
+  const response = await render("/calendar");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Exakte Termine, Zeitblöcke und Erinnerungen/i);
+  assert.match(html, /Monat exportieren/i);
+  assert.match(html, /Plattformübergreifend/i);
+  assert.match(html, /Kalender wird geladen/i);
 });
 
 test("backup center advertises guarded restore protection", async () => {

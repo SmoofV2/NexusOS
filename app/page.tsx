@@ -90,9 +90,19 @@ type ReviewSummary = {
   nextAction: string;
 };
 
+type DashboardCalendarEvent = {
+  id: string;
+  title: string;
+  startDate: string;
+  startTime: string | null;
+  allDay: boolean;
+  eventType: string;
+};
+
 const navigation = [
   { label: "Übersicht", icon: Home, href: "/" },
   { label: "Heute & Woche", icon: CalendarCheck2, href: "/today" },
+  { label: "Kalender", icon: CalendarDays, href: "/calendar" },
   { label: "Projekte", icon: FolderKanban, href: "/projects" },
   { label: "Aufgaben", icon: ListTodo, href: "/tasks" },
   { label: "Counter", icon: Gauge, href: "/counter" },
@@ -148,6 +158,7 @@ const integrations = [
   { name: "Notion V2", detail: "Vorlage verbunden", icon: Layers3, state: "online" },
   { name: "Apple Kurzbefehle", detail: "NEXUS-Anbindung offen", icon: Zap, state: "sync" },
   { name: "Data Jar", detail: "Synchronisiert über Pfand Log", icon: Cloud, state: "online" },
+  { name: "NEXUS Kalender", detail: "Termine & ICS-Export", icon: CalendarDays, state: "online" },
   { name: "Home Server", detail: "Deployment geplant", icon: Server, state: "planned" },
 ];
 
@@ -187,6 +198,10 @@ function localWeekKey(date = new Date()) {
   return `${localDate.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 export default function HomePage() {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === "undefined") return "violet";
@@ -209,6 +224,7 @@ export default function HomePage() {
   const [dashboardTasks, setDashboardTasks] = useState(focusTasks);
   const [dashboardKnowledge, setDashboardKnowledge] = useState(recentKnowledge);
   const [dashboardReview, setDashboardReview] = useState<ReviewSummary | null>(null);
+  const [dashboardCalendar, setDashboardCalendar] = useState<DashboardCalendarEvent[]>([]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -230,16 +246,21 @@ export default function HomePage() {
     let cancelled = false;
     async function loadWorkspaceSummary() {
       try {
-        const [projectResponse, taskResponse, knowledgeResponse, reviewResponse] = await Promise.all([
+        const calendarStart = new Date();
+        const calendarEnd = new Date(calendarStart);
+        calendarEnd.setDate(calendarStart.getDate() + 7);
+        const [projectResponse, taskResponse, knowledgeResponse, reviewResponse, calendarResponse] = await Promise.all([
           fetch("/api/projects"),
           fetch("/api/tasks"),
           fetch("/api/knowledge"),
           fetch(`/api/reviews?period=${encodeURIComponent(localWeekKey())}`),
+          fetch(`/api/calendar?start=${localDateKey(calendarStart)}&end=${localDateKey(calendarEnd)}`),
         ]);
         const projectData = await projectResponse.json() as { projects?: Array<{ id: string; name: string; area: string; progress: number; status: string; tone: string }> };
         const taskData = await taskResponse.json() as { tasks?: Array<{ title: string; projectName: string; dueLabel: string; groupLabel: string; completed: boolean }> };
         const knowledgeData = await knowledgeResponse.json() as { items?: Array<{ type: string; title: string; updatedAt: string }> };
         const reviewData = await reviewResponse.json() as { review?: ReviewSummary };
+        const calendarData = await calendarResponse.json() as { events?: DashboardCalendarEvent[] };
         if (cancelled) return;
         if (projectResponse.ok && projectData.projects) {
           setDashboardProjects(projectData.projects.map((project) => ({
@@ -265,6 +286,7 @@ export default function HomePage() {
           })));
         }
         if (reviewResponse.ok && reviewData.review) setDashboardReview(reviewData.review);
+        if (calendarResponse.ok && calendarData.events) setDashboardCalendar(calendarData.events);
       } catch {
         // The initial dashboard content remains visible if a data source is temporarily unavailable.
       }
@@ -407,6 +429,7 @@ export default function HomePage() {
                 <a href="/projects"><span><FolderKanban size={17} /></span><small>Projekte</small><strong>{dashboardProjects.filter((project) => project.status === "Aktiv").length}</strong><em>aktiv</em></a>
                 <a href="/counter"><span><PackageCheck size={17} /></span><small>Pfand</small><strong>{counter?.currentCount ?? 17}</strong><em>{money(totalValue, counter?.currency)}</em></a>
                 <a href="/review"><span><TimerReset size={17} /></span><small>Review</small><strong>{dashboardReview ? `${Math.round((dashboardReview.completedSteps.length / 5) * 100)}%` : "0%"}</strong><em>{dashboardReview?.status ?? "Starten"}</em></a>
+                <a href="/calendar"><span><CalendarDays size={17} /></span><small>Termine</small><strong>{dashboardCalendar.length}</strong><em>{dashboardCalendar[0]?.startTime || (dashboardCalendar[0] ? "Ganztägig" : "Frei")}</em></a>
               </div>
 
               <a className="mobile-week-card" href="/review">
@@ -418,8 +441,8 @@ export default function HomePage() {
               <div className="mobile-quick-actions" aria-label="Schnellaktionen">
                 <button onClick={() => openCapture("task")}><span><Plus size={19} /></span><strong>Erfassen</strong><small>Neue Aufgabe</small></button>
                 <a href="shortcuts://run-shortcut?name=Pfand%20dazu"><span><Mic2 size={19} /></span><strong>Pfand dazu</strong><small>Siri-Kurzbefehl</small></a>
+                <a href="/calendar"><span><CalendarDays size={19} /></span><strong>Kalender</strong><small>Termin planen</small></a>
                 <a href="/review"><span><TimerReset size={19} /></span><strong>Review</strong><small>Woche klären</small></a>
-                <a href="/projects"><span><FolderKanban size={19} /></span><strong>Projekte</strong><small>Weiterarbeiten</small></a>
               </div>
             </section>
 
@@ -440,8 +463,8 @@ export default function HomePage() {
                 <div className="bottle-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
               </article>
               <article className="kpi-card">
-                <span className="kpi-icon"><Zap size={19} /></span>
-                <div><small>Systemstatus</small><strong>98%</strong><span className="trend">Stabil</span></div>
+                <span className="kpi-icon"><CalendarDays size={19} /></span>
+                <div><small>Nächster Termin</small><strong>{dashboardCalendar[0]?.startTime || (dashboardCalendar[0] ? "Tag" : "Frei")}</strong><span className="trend neutral">{dashboardCalendar[0]?.title ?? "Keine festen Termine"}</span></div>
                 <svg viewBox="0 0 120 42" aria-hidden="true"><path d="M2 15 C21 11, 32 18, 47 13 S70 15, 84 9 S103 10, 118 5" /></svg>
               </article>
             </section>
@@ -556,8 +579,8 @@ export default function HomePage() {
             <section className="rail-card focus-card">
               <p className="eyebrow">JETZT</p>
               <h2>Data Core</h2>
-              <p>Projekte, Aufgaben und Wissen sind jetzt dauerhaft in NEXUS gespeichert.</p>
-              <div className="focus-progress"><i /><span>58%</span></div>
+              <p>Projekte, Aufgaben, Wissen und Termine sind dauerhaft in NEXUS gespeichert.</p>
+              <div className="focus-progress"><i /><span>64%</span></div>
               <button onClick={() => navigate("Projekte", "/projects")}><Sparkles size={16} /> Build-Plan öffnen</button>
             </section>
 

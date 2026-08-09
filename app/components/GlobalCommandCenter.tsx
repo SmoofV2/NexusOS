@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   CalendarCheck2,
+  CalendarDays,
   FolderKanban,
   Gauge,
   Home,
@@ -24,7 +25,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CaptureType } from "./CaptureCenter";
 
-type SearchKind = "Bereich" | "Projekt" | "Aufgabe" | "Wissen" | "Aktion";
+type SearchKind = "Bereich" | "Projekt" | "Aufgabe" | "Wissen" | "Termin" | "Aktion";
 
 type SearchEntry = {
   id: string;
@@ -61,9 +62,20 @@ type KnowledgeResult = {
   content: string;
 };
 
+type CalendarResult = {
+  id: string;
+  title: string;
+  startDate: string;
+  startTime: string | null;
+  allDay: boolean;
+  eventType: string;
+  projectName: string | null;
+};
+
 const sectionEntries: SearchEntry[] = [
   { id: "section-home", kind: "Bereich", title: "Übersicht", subtitle: "Dashboard und Tagesfokus", keywords: "home dashboard start heute", href: "/" },
   { id: "section-today", kind: "Bereich", title: "Heute & Woche", subtitle: "Tagesfokus und Wochenüberblick", keywords: "heute woche kalender fokus planung", href: "/today" },
+  { id: "section-calendar", kind: "Bereich", title: "Kalender", subtitle: "Exakte Termine und Zeitblöcke", keywords: "kalender termin datum zeit erinnerung planung ics", href: "/calendar" },
   { id: "section-projects", kind: "Bereich", title: "Projekte", subtitle: "Vorhaben, Fortschritt und nächste Schritte", keywords: "projekt work hub roadmap", href: "/projects" },
   { id: "section-tasks", kind: "Bereich", title: "Aufgaben", subtitle: "Fokus, Inbox und offene Schritte", keywords: "tasks todo heute inbox", href: "/tasks" },
   { id: "section-counter", kind: "Bereich", title: "Pfand-Counter", subtitle: "Flaschen, Wert und Data-Jar-Verlauf", keywords: "counter pfand flaschen data jar", href: "/counter" },
@@ -84,6 +96,7 @@ const actionEntries: SearchEntry[] = [
   { id: "action-project", kind: "Aktion", title: "Neues Projekt", subtitle: "Ein neues Vorhaben anlegen", keywords: "neu projekt vorhaben anlegen", command: "capture-project" },
   { id: "action-pfand", kind: "Aktion", title: "Pfand dazu", subtitle: "Siri-Kurzbefehl starten", keywords: "pfand flasche siri shortcut", href: "shortcuts://run-shortcut?name=Pfand%20dazu" },
   { id: "action-review", kind: "Aktion", title: "Weekly Review starten", subtitle: "Die aktuelle Woche klären", keywords: "review starten woche planen", href: "/review" },
+  { id: "action-calendar", kind: "Aktion", title: "Termin planen", subtitle: "Kalender öffnen und Zeit festlegen", keywords: "termin kalender datum zeit planen neu", href: "/calendar" },
   { id: "action-backup", kind: "Aktion", title: "Backup Center öffnen", subtitle: "Neuen Systemstand sichern", keywords: "backup erstellen sicherung", href: "/backups" },
 ];
 
@@ -97,9 +110,11 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   if (entry.command === "capture-project") return <FolderKanban size={18} />;
   if (entry.id === "action-pfand") return <Mic2 size={18} />;
   if (entry.id === "action-review" || entry.id === "section-review") return <TimerReset size={18} />;
+  if (entry.id === "action-calendar") return <CalendarDays size={18} />;
   if (entry.id === "action-backup" || entry.id === "section-backups") return <Archive size={18} />;
   if (entry.id === "section-home") return <Home size={18} />;
   if (entry.id === "section-today") return <CalendarCheck2 size={18} />;
+  if (entry.id === "section-calendar") return <CalendarDays size={18} />;
   if (entry.id === "section-changelog") return <History size={18} />;
   if (entry.id === "section-notifications") return <Bell size={18} />;
   if (entry.id === "section-automations") return <Workflow size={18} />;
@@ -108,6 +123,7 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   if (entry.kind === "Projekt") return <FolderKanban size={18} />;
   if (entry.kind === "Aufgabe") return <ListTodo size={18} />;
   if (entry.kind === "Wissen") return <BookOpen size={18} />;
+  if (entry.kind === "Termin") return <CalendarDays size={18} />;
   return <Sparkles size={18} />;
 }
 
@@ -169,10 +185,11 @@ export function GlobalCommandCenter({
       fetch("/api/projects").then((response) => response.ok ? response.json() : Promise.reject()),
       fetch("/api/tasks").then((response) => response.ok ? response.json() : Promise.reject()),
       fetch("/api/knowledge").then((response) => response.ok ? response.json() : Promise.reject()),
+      fetch("/api/calendar").then((response) => response.ok ? response.json() : Promise.reject()),
     ]).then((responses) => {
       if (cancelled) return;
       const entries: SearchEntry[] = [];
-      const [projectsResponse, tasksResponse, knowledgeResponse] = responses;
+      const [projectsResponse, tasksResponse, knowledgeResponse, calendarResponse] = responses;
 
       if (projectsResponse.status === "fulfilled") {
         const projects = (projectsResponse.value as { projects?: ProjectResult[] }).projects ?? [];
@@ -207,6 +224,18 @@ export function GlobalCommandCenter({
           subtitle: `${item.type} · ${item.area}`,
           keywords: `${item.type} ${item.area} ${item.content}`,
           href: "/knowledge",
+        })));
+      }
+
+      if (calendarResponse.status === "fulfilled") {
+        const calendarEvents = (calendarResponse.value as { events?: CalendarResult[] }).events ?? [];
+        entries.push(...calendarEvents.map((event) => ({
+          id: `calendar-${event.id}`,
+          kind: "Termin" as const,
+          title: event.title,
+          subtitle: `${event.startDate} · ${event.allDay ? "Ganztägig" : event.startTime} · ${event.projectName || event.eventType}`,
+          keywords: `${event.title} ${event.startDate} ${event.eventType} ${event.projectName || ""} kalender termin`,
+          href: "/calendar",
         })));
       }
 
