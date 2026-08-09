@@ -52,6 +52,7 @@ test("server-renders every NEXUS workspace page", async () => {
     ["/finance", "Finanzen | NEXUS OS", "FINANCE HUB"],
     ["/review", "Review | NEXUS OS", "REVIEW HUB"],
     ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
+    ["/notifications", "Mitteilungen | NEXUS OS", "NOTIFICATION CENTER"],
     ["/changelog", "Changelog | NEXUS OS", "ACTIVITY LOG"],
     ["/backups", "Backups | NEXUS OS", "BACKUP CENTER"],
     ["/settings", "Einstellungen | NEXUS OS", "NEXUS CONTROL"],
@@ -79,6 +80,7 @@ test("workspace navigation uses reliable document links", async () => {
     "/finance",
     "/review",
     "/systems",
+    "/notifications",
     "/changelog",
     "/backups",
     "/settings",
@@ -122,7 +124,7 @@ test("mobile app manifest exposes NEXUS home-screen entry points", async () => {
 });
 
 test("global command center is available across the dashboard and workspaces", async () => {
-  for (const path of ["/", "/today", "/projects", "/review", "/changelog", "/settings"]) {
+  for (const path of ["/", "/today", "/projects", "/review", "/notifications", "/changelog", "/settings"]) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
     const html = await response.text();
@@ -136,6 +138,17 @@ test("changelog documents the latest NEXUS work", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /Globale Suche &amp; Command Center/i);
+  assert.match(html, /Mitteilungszentrale/i);
   assert.match(html, /Heute &amp; Woche plus Changelog/i);
   assert.match(html, /Pfand, Data Jar &amp; Siri verbunden/i);
+});
+
+test("notification center exposes device-local controls", async () => {
+  const response = await render("/notifications");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Was Aufmerksamkeit braucht/i);
+  assert.match(html, /Was angezeigt wird/i);
+  assert.match(html, /Bevorzugte Uhrzeit/i);
+  assert.match(html, /href="\/changelog"/i);
 });

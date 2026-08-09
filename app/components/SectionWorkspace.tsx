@@ -8,6 +8,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
+  Bell,
   BookOpen,
   Bot,
   Boxes,
@@ -791,7 +792,7 @@ function SystemsPage() {
   return (
     <>
       <PageIntro section="systems" />
-      <nav className="system-submenu" aria-label="System-Untermenü"><a className="active" href="/systems" aria-current="page"><Database size={15} />Systemübersicht</a><a href="/changelog"><History size={15} />Changelog</a></nav>
+      <nav className="system-submenu" aria-label="System-Untermenü"><a className="active" href="/systems" aria-current="page"><Database size={15} />Systemübersicht</a><a href="/notifications"><Bell size={15} />Mitteilungen</a><a href="/changelog"><History size={15} />Changelog</a></nav>
       <StatStrip items={[
         { label: "Gesundheit", value: "98%", detail: "Alle Kerndienste stabil", icon: Activity, tone: "green" },
         { label: "Dauerhaft", value: "4", detail: "Projekte, Tasks, Wissen, Counter", icon: Database },
@@ -828,7 +829,7 @@ function SettingsPage() {
   );
 }
 
-export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "today" | "changelog" | "backups"> }) {
+export function SectionWorkspace({ section }: { section: Exclude<SectionId, "overview" | "today" | "notifications" | "changelog" | "backups"> }) {
   return (
     <NexusShell active={section}>
       <div className="module-page">

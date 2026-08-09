@@ -100,6 +100,7 @@ const navigation = [
   { label: "Finanzen", icon: WalletCards, href: "/finance" },
   { label: "Review", icon: TimerReset, href: "/review" },
   { label: "Systeme", icon: Boxes, href: "/systems" },
+  { label: "Mitteilungen", icon: Bell, href: "/notifications", nested: true },
   { label: "Changelog", icon: History, href: "/changelog", nested: true },
   { label: "Backups", icon: Archive, href: "/backups" },
 ];
@@ -377,7 +378,7 @@ export default function HomePage() {
                 />
               ))}
             </div>
-            <button className="icon-button" aria-label="Mitteilungen"><Bell size={18} /><span className="notification-dot" /></button>
+            <a className="icon-button" href="/notifications" aria-label="Mitteilungen öffnen"><Bell size={18} /><span className="notification-dot" /></a>
             <button className="avatar" aria-label="Profil von Marco">MS</button>
           </div>
         </header>

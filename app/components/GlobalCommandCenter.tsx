@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  Bell,
   BookOpen,
   CalendarCheck2,
   FolderKanban,
@@ -69,6 +70,7 @@ const sectionEntries: SearchEntry[] = [
   { id: "section-finance", kind: "Bereich", title: "Finanzen", subtitle: "Werte und finanzielle Übersicht", keywords: "finance geld wert budget", href: "/finance" },
   { id: "section-review", kind: "Bereich", title: "Weekly Review", subtitle: "Sammeln, entscheiden und planen", keywords: "review woche rhythmus", href: "/review" },
   { id: "section-systems", kind: "Bereich", title: "Systeme", subtitle: "Integrationen und Systemstatus", keywords: "system integration status", href: "/systems" },
+  { id: "section-notifications", kind: "Bereich", title: "Mitteilungen", subtitle: "Aufgaben-, Review- und Systemhinweise", keywords: "benachrichtigung mitteilung hinweis alarm reminder", href: "/notifications" },
   { id: "section-changelog", kind: "Bereich", title: "Changelog", subtitle: "Tätigkeiten und NEXUS-Änderungen", keywords: "changelog aktivitäten tätigkeiten version verlauf", href: "/changelog" },
   { id: "section-backups", kind: "Bereich", title: "Backups", subtitle: "Gespeicherte Stände und Export", keywords: "backup sicherung wiederherstellung export", href: "/backups" },
   { id: "section-settings", kind: "Bereich", title: "Einstellungen", subtitle: "NEXUS anpassen und verwalten", keywords: "settings einstellungen farben", href: "/settings" },
@@ -97,6 +99,7 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   if (entry.id === "section-home") return <Home size={18} />;
   if (entry.id === "section-today") return <CalendarCheck2 size={18} />;
   if (entry.id === "section-changelog") return <History size={18} />;
+  if (entry.id === "section-notifications") return <Bell size={18} />;
   if (entry.id === "section-counter") return <Gauge size={18} />;
   if (entry.id === "section-settings") return <Settings size={18} />;
   if (entry.kind === "Projekt") return <FolderKanban size={18} />;

@@ -39,6 +39,7 @@ export type SectionId =
   | "finance"
   | "review"
   | "systems"
+  | "notifications"
   | "changelog"
   | "backups"
   | "settings";
@@ -61,6 +62,7 @@ const navigation = [
   { id: "finance", label: "Finanzen", href: "/finance", icon: WalletCards },
   { id: "review", label: "Review", href: "/review", icon: TimerReset },
   { id: "systems", label: "Systeme", href: "/systems", icon: Boxes },
+  { id: "notifications", label: "Mitteilungen", href: "/notifications", icon: Bell, nested: true },
   { id: "changelog", label: "Changelog", href: "/changelog", icon: History, nested: true },
   { id: "backups", label: "Backups", href: "/backups", icon: Archive },
 ] as const;
@@ -150,7 +152,7 @@ export function NexusShell({
                 />
               ))}
             </div>
-            <button className="icon-button" aria-label="Mitteilungen"><Bell size={18} /><span className="notification-dot" /></button>
+            <a className="icon-button" href="/notifications" aria-label="Mitteilungen öffnen"><Bell size={18} /><span className="notification-dot" /></a>
             <button className="avatar" aria-label="Profil von Marco">MS</button>
           </div>
         </header>
