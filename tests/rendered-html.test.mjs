@@ -56,3 +56,21 @@ test("server-renders every NEXUS workspace page", async () => {
     assert.match(html, new RegExp(marker), path);
   }
 });
+
+test("workspace navigation uses reliable document links", async () => {
+  const response = await render("/projects");
+  const html = await response.text();
+  for (const href of [
+    "/",
+    "/projects",
+    "/tasks",
+    "/counter",
+    "/knowledge",
+    "/finance",
+    "/review",
+    "/systems",
+    "/settings",
+  ]) {
+    assert.match(html, new RegExp(`<a[^>]+href=["']${href}["']`, "i"), href);
+  }
+});

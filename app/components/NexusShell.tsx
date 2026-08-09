@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @next/next/no-html-link-for-pages -- Full document navigation avoids the current multi-route client-navigation lock. */
+
 import {
   Bell,
   BookOpen,
@@ -18,7 +20,6 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -81,14 +82,14 @@ export function NexusShell({
   return (
     <main className="nexus-app section-app">
       <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`} aria-label="Hauptnavigation">
-        <Link className="brand" href="/" aria-label="NEXUS Übersicht">
+        <a className="brand" href="/" aria-label="NEXUS Übersicht">
           <span className="brand-mark"><Command size={20} /></span>
           <span className="brand-copy"><strong>NEXUS</strong><small>OS · V3 alpha</small></span>
-        </Link>
+        </a>
 
         <nav className="nav-list">
           {navigation.map((item) => (
-            <Link
+            <a
               key={item.id}
               className={active === item.id ? "nav-item active" : "nav-item"}
               href={item.href}
@@ -96,7 +97,7 @@ export function NexusShell({
             >
               <item.icon size={18} />
               <span>{item.label}</span>
-            </Link>
+            </a>
           ))}
         </nav>
 
@@ -105,9 +106,9 @@ export function NexusShell({
             <span className="status-dot" />
             <span><strong>System stabil</strong><small>Alle Dienste verfügbar</small></span>
           </div>
-          <Link className={active === "settings" ? "nav-item active" : "nav-item"} href="/settings">
+          <a className={active === "settings" ? "nav-item active" : "nav-item"} href="/settings">
             <Settings size={18} /><span>Einstellungen</span>
-          </Link>
+          </a>
         </div>
       </aside>
 
@@ -142,10 +143,10 @@ export function NexusShell({
         {children}
 
         <nav className="mobile-nav section-mobile-nav" aria-label="Mobile Navigation">
-          <Link href="/"><Home size={19} /><span>Home</span></Link>
-          <Link href="/tasks"><ListTodo size={19} /><span>Aufgaben</span></Link>
+          <a href="/"><Home size={19} /><span>Home</span></a>
+          <a href="/tasks"><ListTodo size={19} /><span>Aufgaben</span></a>
           <button className="capture-nav" onClick={() => setCaptureOpen(true)}><Plus size={19} /><span>Erfassen</span></button>
-          <Link href="/counter"><Gauge size={19} /><span>Counter</span></Link>
+          <a href="/counter"><Gauge size={19} /><span>Counter</span></a>
           <button onClick={() => setMobileMenu(true)}><Menu size={19} /><span>Mehr</span></button>
         </nav>
       </section>
@@ -160,9 +161,9 @@ export function NexusShell({
             <h2>Direkt zum richtigen Ort</h2>
             <p>Wähle, was du festhalten möchtest. Der vollständige Schnellerfassungs-Editor folgt in der nächsten Datenphase.</p>
             <div className="capture-link-list">
-              <Link href="/tasks" onClick={() => setCaptureOpen(false)}><ListTodo size={17} /><span><strong>Neue Aufgabe</strong><small>In den Task Hub wechseln</small></span></Link>
-              <Link href="/knowledge" onClick={() => setCaptureOpen(false)}><BookOpen size={17} /><span><strong>Notiz oder Idee</strong><small>Im Knowledge Hub erfassen</small></span></Link>
-              <Link href="/projects" onClick={() => setCaptureOpen(false)}><FolderKanban size={17} /><span><strong>Projekt</strong><small>Im Work Hub anlegen</small></span></Link>
+              <a href="/tasks"><ListTodo size={17} /><span><strong>Neue Aufgabe</strong><small>In den Task Hub wechseln</small></span></a>
+              <a href="/knowledge"><BookOpen size={17} /><span><strong>Notiz oder Idee</strong><small>Im Knowledge Hub erfassen</small></span></a>
+              <a href="/projects"><FolderKanban size={17} /><span><strong>Projekt</strong><small>Im Work Hub anlegen</small></span></a>
             </div>
           </div>
         </div>

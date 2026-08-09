@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @next/next/no-html-link-for-pages -- Breadcrumbs must use the same reliable full document navigation as the sidebar. */
+
 import {
   Activity,
   Archive,
@@ -51,7 +53,6 @@ import {
   WalletCards,
   Zap,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { NexusShell, type SectionId } from "./NexusShell";
 
@@ -179,7 +180,7 @@ function PageIntro({ section, action }: { section: keyof typeof pageConfig; acti
   const Icon = config.icon;
   return (
     <>
-      <div className="module-breadcrumb"><Link href="/">NEXUS</Link><ChevronRight size={12} /><span>{config.title}</span></div>
+      <div className="module-breadcrumb"><a href="/">NEXUS</a><ChevronRight size={12} /><span>{config.title}</span></div>
       <header className="module-hero">
         <div className="module-title-group">
           <span className="module-page-icon"><Icon size={24} /></span>
@@ -431,7 +432,7 @@ function FinancePage() {
   return (
     <>
       <PageIntro section="finance" action="Eintrag" />
-      <div className="finance-callout"><ShieldCheck size={19} /><span><strong>Finanzen bleiben getrennt von Countern.</strong><small>Pfand liefert einen messbaren Wert, ist aber kein Sparprojekt. Deshalb erscheint es hier nur als Wertquelle.</small></span><Link href="/counter">Counter öffnen <ChevronRight size={14} /></Link></div>
+      <div className="finance-callout"><ShieldCheck size={19} /><span><strong>Finanzen bleiben getrennt von Countern.</strong><small>Pfand liefert einen messbaren Wert, ist aber kein Sparprojekt. Deshalb erscheint es hier nur als Wertquelle.</small></span><a href="/counter">Counter öffnen <ChevronRight size={14} /></a></div>
       <StatStrip items={[
         { label: "Verbundene Konten", value: "0", detail: "Noch nicht eingerichtet", icon: WalletCards },
         { label: "Aktive Budgets", value: "0", detail: "Noch nicht eingerichtet", icon: CircleDollarSign },
