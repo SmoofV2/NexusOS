@@ -16,6 +16,9 @@ dauerhaft gespeicherten Pfand-Counter mit Ereignisverlauf.
 - idempotente Counter-API als Grundlage für den Siri-Kurzbefehl „Pfand dazu“
 - Cloudflare D1 für den dauerhaften Counter-Stand und Verlauf
 
+Self-hosted per Docker Compose (PostgreSQL statt Cloudflare D1, eigenes
+Login) betreiben: siehe [SELF_HOSTING.md](./SELF_HOSTING.md).
+
 ## Lokaler Start
 
 ```bash
