@@ -1,0 +1,87 @@
+{
+  "format": "nexus-backup-v3",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "data": {
+    "projects": [
+      {
+        "id": "fixture-project-1",
+        "name": "Fixture Project",
+        "area": "Test",
+        "status": "Aktiv",
+        "progress": 50,
+        "next_step": "Nächster Schritt",
+        "due_label": "Heute",
+        "tone": "violet",
+        "created_at": "2026-01-01 00:00:00",
+        "updated_at": "2026-01-01 00:00:00"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "fixture-task-1",
+        "title": "Fixture Task",
+        "project_id": "fixture-project-1",
+        "priority": "Mittel",
+        "group_label": "Heute",
+        "due_label": "Heute",
+        "completed": 0,
+        "created_at": "2026-01-01 00:00:00",
+        "updated_at": "2026-01-01 00:00:00"
+      }
+    ],
+    "knowledgeItems": [
+      {
+        "id": "fixture-knowledge-1",
+        "type": "Notiz",
+        "title": "Fixture Knowledge",
+        "area": "Allgemein",
+        "content": "Synthetischer Testinhalt.",
+        "pinned": 0,
+        "created_at": "2026-01-01 00:00:00",
+        "updated_at": "2026-01-01 00:00:00"
+      }
+    ],
+    "projectNotes": [
+      {
+        "id": "fixture-note-1",
+        "project_id": "fixture-project-1",
+        "title": "Fixture Note",
+        "content": "Synthetische Notiz.",
+        "created_at": "2026-01-01 00:00:00",
+        "updated_at": "2026-01-01 00:00:00"
+      }
+    ],
+    "reviewSessions": [],
+    "counters": [
+      {
+        "id": "pfand",
+        "name": "Pfand",
+        "unit_label": "Flaschen",
+        "currency": "PLN",
+        "unit_value_cents": 50,
+        "current_count": 5,
+        "siri_phrase": "Pfand dazu",
+        "legacy_data_source_id": "17ca9f3c-c722-4895-afdb-1147409d691a",
+        "created_at": "2026-01-01 00:00:00",
+        "updated_at": "2026-01-01 00:00:00"
+      }
+    ],
+    "counterEvents": [
+      {
+        "id": "fixture-event-1",
+        "idempotency_key": "fixture-idempotency-1",
+        "counter_id": "pfand",
+        "action": "Added",
+        "delta": 5,
+        "value_cents": 250,
+        "source": "App",
+        "note": null,
+        "occurred_at": "2026-01-01 00:00:00"
+      }
+    ],
+    "counterSyncState": [],
+    "automationRules": [],
+    "automationEvents": [],
+    "calendarEvents": []
+  }
+}

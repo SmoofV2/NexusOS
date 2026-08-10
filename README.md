@@ -33,3 +33,10 @@ pnpm run lint
 pnpm run build
 node --test tests/rendered-html.test.mjs
 ```
+
+Zusätzliche Postgres-Integrationstests (self-hosted Pfad, braucht Docker,
+dauert länger — nicht Teil des normalen `pnpm test`):
+
+```bash
+pnpm run test:postgres
+```
