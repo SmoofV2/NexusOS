@@ -75,7 +75,7 @@ async function runWithRetries(command, args, options, attempts = 5) {
 }
 
 /**
- * @returns {Promise<{ available: true, baseUrl: string, stop: () => Promise<void> } | { available: false, reason: string }>}
+ * @returns {Promise<{ available: true, baseUrl: string, containerName: string, stop: () => Promise<void> } | { available: false, reason: string }>}
  */
 export async function startPostgresStack({ port = 4175, pgPort = 25432 } = {}) {
   if (!dockerAvailable()) {
@@ -118,6 +118,7 @@ export async function startPostgresStack({ port = 4175, pgPort = 25432 } = {}) {
     return {
       available: true,
       baseUrl,
+      containerName,
       async stop() {
         serverProcess.kill();
         spawnSync("docker", ["rm", "-f", containerName], { stdio: "ignore" });

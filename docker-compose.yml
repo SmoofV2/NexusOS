@@ -87,6 +87,16 @@ services:
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
       BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-4}
       BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-6}
+      # --clean --if-exists: without this, restoring onto an already-
+      # migrated schema (the only reachable state in the documented
+      # restore procedure, see SELF_HOSTING.md) silently drops rows in
+      # any table pg_dump doesn't happen to COPY in FK-safe order (found
+      # via tests/postgres-backup-restore.test.mjs — counter_events,
+      # project_notes, backup_restores, data_imports all lost data
+      # without this). With --clean, the dump drops+recreates each
+      # object first, so restoring never runs data-loading against
+      # already-active foreign key constraints.
+      POSTGRES_EXTRA_OPTS: --clean --if-exists
     volumes:
       - ./backups/postgres:/backups
     depends_on:
