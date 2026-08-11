@@ -26,7 +26,6 @@ import {
   Filter,
   FolderKanban,
   Gauge,
-  Goal,
   HardDrive,
   History,
   Inbox,
@@ -53,7 +52,6 @@ import {
   Target,
   TimerReset,
   TrendingUp,
-  WalletCards,
   Zap,
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -172,12 +170,6 @@ const pageConfig = {
     title: "Wissen",
     description: "Notizen, Entscheidungen, Ideen und Referenzen als langfristiges zweites Gedächtnis.",
     icon: BookOpen,
-  },
-  finance: {
-    eyebrow: "FINANCE HUB",
-    title: "Finanzen",
-    description: "Werte, Budgets und Ziele auf einen Blick — ohne Counter mit Sparprojekten zu vermischen.",
-    icon: WalletCards,
   },
   review: {
     eyebrow: "REVIEW HUB",
@@ -589,52 +581,6 @@ function KnowledgePage() {
   );
 }
 
-function FinancePage() {
-  const [counter, setCounter] = useState<PfandCounter | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/counters/pfand")
-      .then(async (response) => {
-        const data = (await response.json()) as { counter?: PfandCounter };
-        if (!response.ok || !data.counter) throw new Error("Counter nicht verfügbar");
-        if (!cancelled) setCounter(data.counter);
-      })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, []);
-
-  const pfandValue = counter ? money(counter.currentCount * counter.unitValueCents, counter.currency) : "Wird geladen …";
-  const pfandCalculation = counter
-    ? `${counter.currentCount} ${counter.unitLabel} × ${money(counter.unitValueCents, counter.currency)}`
-    : "Counter wird geladen";
-
-  return (
-    <>
-      <PageIntro section="finance" />
-      <div className="finance-callout"><ShieldCheck size={19} /><span><strong>Finanzen bleiben getrennt von Countern.</strong><small>Pfand liefert einen messbaren Wert, ist aber kein Sparprojekt. Deshalb erscheint es hier nur als Wertquelle.</small></span><a href="/counter">Counter öffnen <ChevronRight size={14} /></a></div>
-      <StatStrip items={[
-        { label: "Verbundene Konten", value: "0", detail: "Noch nicht eingerichtet", icon: WalletCards },
-        { label: "Aktive Budgets", value: "0", detail: "Noch nicht eingerichtet", icon: CircleDollarSign },
-        { label: "Messbarer Pfandwert", value: pfandValue, detail: "Live aus dem Counter", icon: PackageCheck, tone: "accent" },
-        { label: "Sparziele", value: "0", detail: "Keine Daten übernommen", icon: Goal },
-      ]} />
-      <section className="finance-page-grid">
-        <article className="module-table-card finance-source-card">
-          <div className="module-card-title"><div><p className="eyebrow">WERTQUELLEN</p><h2>Was bereits messbar ist</h2></div><BarChart3 size={18} /></div>
-          <div className="finance-source-row"><span><PackageCheck size={18} /></span><span><strong>Pfand</strong><small>{pfandCalculation}</small></span><b>{pfandValue}</b><i>Counter</i></div>
-          <div className="finance-empty-row"><Plus size={16} /><span><strong>Weitere Wertquelle verbinden</strong><small>Konten und Budgets folgen nach Auswahl deiner Finanzstruktur.</small></span></div>
-        </article>
-        <article className="finance-logic-card"><p className="eyebrow">LOGIK</p><h2>Drei klare Ebenen</h2><div><span>01</span><p><strong>Erfassen</strong><small>Einnahmen und Ausgaben</small></p></div><div><span>02</span><p><strong>Verstehen</strong><small>Budget und Verlauf prüfen</small></p></div><div><span>03</span><p><strong>Entscheiden</strong><small>Nächste finanzielle Aktion</small></p></div></article>
-      </section>
-      <section className="module-table-card finance-database">
-        <div className="module-card-title"><div><p className="eyebrow">FINANCE DATABASE</p><h2>Transaktionen und Budgets</h2></div><button><Plus size={14} />Ersten Eintrag vorbereiten</button></div>
-        <div className="module-empty large"><WalletCards size={28} /><strong>Noch keine Finanzdaten verbunden</strong><p>Diese Seite erfindet keine Kontostände. In einer späteren Phase legen wir Währung, Konten, Kategorien und Importweg gemeinsam fest.</p></div>
-      </section>
-    </>
-  );
-}
-
 function ReviewPage() {
   const [review, setReview] = useState<ReviewSession | null>(null);
   const [history, setHistory] = useState<ReviewSession[]>([]);
@@ -841,7 +787,6 @@ export function SectionWorkspace({ section }: { section: Exclude<SectionId, "ove
         {section === "tasks" && <TasksPage />}
         {section === "counter" && <CounterPage />}
         {section === "knowledge" && <KnowledgePage />}
-        {section === "finance" && <FinancePage />}
         {section === "review" && <ReviewPage />}
         {section === "systems" && <SystemsPage />}
         {section === "settings" && <SettingsPage />}

@@ -57,7 +57,7 @@ test("server-renders every NEXUS workspace page", async () => {
     ["/tasks", "Aufgaben | NEXUS OS", "TASK HUB"],
     ["/counter", "Counter | NEXUS OS", "COUNTER CENTER"],
     ["/knowledge", "Wissen | NEXUS OS", "KNOWLEDGE HUB"],
-    ["/finance", "Finanzen | NEXUS OS", "FINANCE HUB"],
+    ["/finance", "Finanzen | NEXUS OS", "FINANCE CENTER"],
     ["/review", "Review | NEXUS OS", "REVIEW HUB"],
     ["/systems", "Systeme | NEXUS OS", "SYSTEMS HUB"],
     ["/notifications", "Mitteilungen | NEXUS OS", "NOTIFICATION CENTER"],
