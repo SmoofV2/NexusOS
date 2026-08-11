@@ -96,7 +96,18 @@ services:
       # without this). With --clean, the dump drops+recreates each
       # object first, so restoring never runs data-loading against
       # already-active foreign key constraints.
-      POSTGRES_EXTRA_OPTS: --clean --if-exists
+      #
+      # --compress=gzip:9: pg_dump's filename-based auto-compression
+      # (relying on the .sql.gz suffix of the target file) does not
+      # actually trigger in this image's pg_dump 16.10 -- verified
+      # empirically 2026-08-11: plain `pg_dump -f file.gz` (no compress
+      # flag, with or without --clean) writes uncompressed SQL text to a
+      # .gz-named file. Without an explicit --compress flag, "backups"
+      # are silently uncompressed (still restorable, just much larger
+      # and not actually gzip despite the filename/extension promising
+      # it). Being explicit here removes the dependency on that
+      # apparently-unreliable auto-detection.
+      POSTGRES_EXTRA_OPTS: --clean --if-exists --compress=gzip:9
     volumes:
       - ./backups/postgres:/backups
     depends_on:

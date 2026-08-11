@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readFileSync, unlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { after, before, test } from "node:test";
 import { startPostgresStack } from "./support/postgres-stack.mjs";
 
@@ -33,6 +37,18 @@ import { startPostgresStack } from "./support/postgres-stack.mjs";
 // entirely, safe on both an empty DB (DROP IF EXISTS is a no-op) and an
 // already-migrated one. This test exercises that fixed dump/restore path
 // and would fail again if that flag were ever removed.
+//
+// A second, independent bug surfaced during a full docker-compose
+// rehearsal right after the fix above: pg_dump 16.10 in this image does
+// NOT actually auto-compress based on the -f target's ".gz" filename --
+// without an explicit --compress flag, a "backup" is silently plain,
+// uncompressed SQL text wearing a .gz name (still restorable by hand, but
+// not what BACKUP_SUFFIX promises, and a nasty surprise the first time
+// someone actually needs the space savings or gzip integrity checking).
+// Fixed alongside the first bug: POSTGRES_EXTRA_OPTS now also carries
+// --compress=gzip:9. The dump-creation test below writes to a real .gz
+// file (not stdout) and checks for the gzip magic bytes specifically so
+// this can't silently regress again either.
 //
 // Uses the same synthetic-backup.json fixture as postgres-import.test.mjs
 // (via POST /api/import) to seed a known, non-trivial, multi-table
@@ -104,20 +120,54 @@ test("postgres backup/restore: seeds a known baseline via /api/import", async (t
   assert.equal(body.dataImport.status, "Erfolgreich");
 });
 
-test("postgres backup/restore: produces a fresh pg_dump matching the backup container's flags", (t) => {
+test("postgres backup/restore: produces a fresh pg_dump matching the backup container's flags exactly", (t) => {
   if (!stack.available) return t.skip(stack.reason);
-  // --clean --if-exists mirrors docker-compose.yml's `backup` service
-  // (POSTGRES_EXTRA_OPTS) exactly -- see prodrigestivill/postgres-backup-local's
-  // backup.sh: `pg_dump -d "${DB}" -f "${FILE}" ${POSTGRES_EXTRA_OPTS}`.
-  const result = dockerExec([
+  // Writes to an actual .gz-named file via -f, exactly like the real
+  // backup.sh does (`pg_dump -d "${DB}" -f "${FILE}" ${POSTGRES_EXTRA_OPTS}`)
+  // -- capturing stdout directly (an earlier version of this test did
+  // that) structurally cannot catch a real regression found 2026-08-11:
+  // pg_dump's filename-based auto-compression does not actually trigger
+  // in this image's pg_dump 16.10, so without an explicit --compress
+  // flag a ".gz" file silently contains uncompressed plain text (still
+  // restorable, just not what the filename promises). Confirmed via a
+  // real docker-compose rehearsal: docker-compose.yml's
+  // POSTGRES_EXTRA_OPTS now includes --compress=gzip:9 for exactly this
+  // reason -- mirrored here so this test would catch it again if that
+  // flag were ever dropped.
+  const containerDumpPath = "/tmp/postgres-backup-restore-test-dump.sql.gz";
+  const dumpResult = dockerExec([
     "-e", `PGPASSWORD=${PG_PASSWORD}`, stack.containerName,
-    "pg_dump", "--clean", "--if-exists", "-U", PG_USER, "-d", PG_DB,
+    "pg_dump", "-U", PG_USER, "-d", PG_DB, "-f", containerDumpPath,
+    "--clean", "--if-exists", "--compress=gzip:9",
   ]);
-  assert.equal(result.status, 0, `pg_dump failed:\n${result.stderr}`);
-  assert.match(result.stdout, /PostgreSQL database dump/);
-  assert.match(result.stdout, /DROP TABLE IF EXISTS/i, "expected --clean --if-exists to produce DROP statements");
-  assert.match(result.stdout, /fixture-project-1/, "expected the dump to contain the seeded fixture data");
-  dumpText = result.stdout;
+  assert.equal(dumpResult.status, 0, `pg_dump failed:\n${dumpResult.stderr}`);
+
+  // Copied to the host and inspected via Node's own zlib rather than
+  // shell tools inside the container -- the throwaway postgres:16-alpine
+  // image (unlike the real backup image) isn't guaranteed to have
+  // gunzip/od available, so don't depend on that.
+  const hostDumpPath = path.join(tmpdir(), `postgres-backup-restore-dump-${process.pid}.sql.gz`);
+  try {
+    const cp = spawnSync("docker", ["cp", `${stack.containerName}:${containerDumpPath}`, hostDumpPath]);
+    assert.equal(cp.status, 0, `docker cp failed:\n${cp.stderr}`);
+
+    const gzBytes = readFileSync(hostDumpPath);
+    assert.deepEqual(
+      [gzBytes[0], gzBytes[1]],
+      [0x1f, 0x8b],
+      "expected real gzip magic bytes (1f 8b) at the start of the dump file -- if this fails, " +
+        "--compress silently stopped working again and 'backups' would be uncompressed plain text " +
+        "despite the .gz filename",
+    );
+
+    dumpText = gunzipSync(gzBytes).toString("utf8");
+  } finally {
+    try { unlinkSync(hostDumpPath); } catch { /* best-effort cleanup */ }
+  }
+
+  assert.match(dumpText, /PostgreSQL database dump/);
+  assert.match(dumpText, /DROP TABLE IF EXISTS/i, "expected --clean --if-exists to produce DROP statements");
+  assert.match(dumpText, /fixture-project-1/, "expected the dump to contain the seeded fixture data");
 });
 
 test("postgres backup/restore: simulates total data loss by truncating every table", (t) => {
@@ -152,11 +202,11 @@ test("postgres backup/restore: the documented restore command runs cleanly on th
   // process, but ensureCounterStorage() has no such guard -- so it's the
   // "don't touch the app" rule that keeps this safe, not that cache.
   //
-  // Mirrors SELF_HOSTING.md's documented command exactly, minus gunzip
-  // (this test's dump is produced uncompressed on purpose -- see the file
-  // header, compression is orthogonal to what's being tested here) and
-  // using plain `docker exec` in place of `docker compose exec` (`-i` here
-  // does what compose's `-T` does: no pseudo-tty, stdin attached):
+  // Mirrors SELF_HOSTING.md's documented command exactly -- dumpText was
+  // already gunzipped (via Node's zlib, see the dump test above) the same
+  // way the documented `gunzip -c ... |` step would, and plain `docker
+  // exec` stands in for `docker compose exec` (`-i` here does what
+  // compose's `-T` does: no pseudo-tty, stdin attached):
   //   gunzip -c backups/postgres/last/nexus-latest.sql.gz | \
   //     docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
   const restore = dockerExec(
