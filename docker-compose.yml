@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
@@ -13,6 +19,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging: *default-logging
 
   migrate:
     build:
@@ -25,6 +32,7 @@ services:
       db:
         condition: service_healthy
     restart: "no"
+    logging: *default-logging
 
   app:
     build:
@@ -42,6 +50,13 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *default-logging
 
   caddy:
     image: caddy:2-alpine
@@ -56,7 +71,9 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - app
+      app:
+        condition: service_healthy
+    logging: *default-logging
 
   backup:
     image: prodrigestivill/postgres-backup-local:16-alpine
@@ -75,6 +92,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    logging: *default-logging
 
 volumes:
   pgdata:

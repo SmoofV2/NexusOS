@@ -16,6 +16,7 @@ import { getRuntimeEnv } from "nexus:runtime-env";
 const PUBLIC_PATH_PREFIXES = [
   "/login",
   "/api/auth/login",
+  "/api/health",
   "/_next",
   "/_vinext",
   "/favicon.svg",
